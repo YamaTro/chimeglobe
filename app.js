@@ -3,7 +3,9 @@
 const SCENES = {
   cabin: 'Snowy Cabin',
   train: 'Night Train',
-  cat: 'Cat at the Window'
+  cat: 'Cat at the Window',
+  alley: 'Tokyo Alley',
+  pine: 'Starry Pine'
 };
 
 const THEMES = {
@@ -14,12 +16,23 @@ const THEMES = {
 
 const DEFAULT_GIFT = { to: '', msg: '', scene: 'cabin', theme: 'midnight' };
 const DEFAULT_NOTE = 'A little warmth for a snowy night.';
+const SURPRISE_NOTES = [
+  'Snow much love!',
+  'Wish you were here ❄️',
+  'メリークリスマス！🎄',
+  'Warm lantern light on a snowy Tokyo night.',
+  'Under the northern lights, thinking of you.',
+  'May your winter be bright, gentle, and warm.',
+  'Sending a little pocket of quiet snowfall.',
+  '寒い夜に、あたたかい灯りと音楽を。✨',
+  'Hot cocoa, starry skies, and all my best wishes.'
+];
 const SEEDS = [
   { id: 'seed-june', to: 'June', msg: 'A little warmth for a snowy night.', scene: 'cabin', theme: 'midnight' },
   { id: 'seed-mika', to: 'Mika', msg: '遠くにいても、心はそばに。❄️', scene: 'train', theme: 'evergreen' },
   { id: 'seed-nora', to: 'Nora', msg: 'May your December be soft and slow.', scene: 'cat', theme: 'cranberry' },
-  { id: 'seed-leo', to: 'Leo', msg: 'The first snow always reminds me of you.', scene: 'train', theme: 'midnight' },
-  { id: 'seed-yuki', to: 'Yuki', msg: 'あたたかい冬になりますように。', scene: 'cat', theme: 'evergreen' },
+  { id: 'seed-leo', to: 'Leo', msg: 'Under the northern lights, thinking of you.', scene: 'pine', theme: 'evergreen' },
+  { id: 'seed-yuki', to: 'Yuki', msg: 'あたたかい冬になりますように。', scene: 'alley', theme: 'midnight' },
   { id: 'seed-olive', to: 'Olive', msg: 'See you where the porch light glows.', scene: 'cabin', theme: 'cranberry' }
 ];
 
@@ -103,6 +116,23 @@ function pitchHeight(pitch) {
   const lowest = MELODY_ROOTS[0];
   const highest = MELODY_ROOTS.at(-1) + MELODY_SCALE.at(-1);
   return 100 * (pitch - lowest) / (highest - lowest);
+}
+
+function pickSurprise(current = DEFAULT_GIFT, random = Math.random) {
+  const scenes = Object.keys(SCENES);
+  const themes = Object.keys(THEMES);
+  const pick = (items, avoid) => {
+    const pool = avoid ? items.filter(item => item !== avoid) : items;
+    const source = pool.length ? pool : items;
+    const value = Number(random());
+    const clamped = Number.isFinite(value) ? Math.max(0, Math.min(0.999999999, value)) : 0;
+    return source[Math.floor(clamped * source.length)];
+  };
+  return {
+    msg: pick(SURPRISE_NOTES, current?.msg),
+    scene: pick(scenes, current?.scene),
+    theme: pick(themes, current?.theme)
+  };
 }
 
 const WIDTH = 440;
@@ -192,27 +222,69 @@ function sparkle(ctx, x, y, r, color) {
     [x, y+r], [x-r*.22, y+r*.22], [x-r*.73, y], [x-r*.22, y-r*.22]]);
 }
 
+function paintAurora(ctx, tint) {
+  const ribbons = [
+    {
+      y0: 112, c1x: 138, c1y: 52, c2x: 248, c2y: 132, y1: 68, h: 46,
+      stops: [[0, '#4be4ba00'], [.22, '#62f2c862'], [.52, tint.glow + '78'], [.8, '#9e88ff54'], [1, '#b58cff00']]
+    },
+    {
+      y0: 146, c1x: 162, c1y: 88, c2x: 274, c2y: 158, y1: 102, h: 36,
+      stops: [[0, '#5ad4ee00'], [.28, '#7af7d452'], [.62, '#67c8f266'], [.86, '#d99ef53c'], [1, '#d99ef500']]
+    },
+    {
+      y0: 82, c1x: 175, c1y: 38, c2x: 290, c2y: 94, y1: 54, h: 28,
+      stops: [[0, '#85ffdb00'], [.35, '#99ffe244'], [.7, '#a594ff48'], [1, '#a594ff00']]
+    }
+  ];
+  for (const r of ribbons) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(64, r.y0);
+    ctx.bezierCurveTo(r.c1x, r.c1y, r.c2x, r.c2y, 376, r.y1);
+    ctx.lineTo(376, r.y1 + r.h);
+    ctx.bezierCurveTo(r.c2x, r.c2y + r.h * .92, r.c1x, r.c1y + r.h * .92, 64, r.y0 + r.h);
+    ctx.closePath();
+    ctx.fillStyle = linear(ctx, 64, r.y0, 376, r.y1 + r.h, r.stops);
+    ctx.fill();
+    ctx.clip();
+    for (let x = 76; x < 368; x += 9) {
+      const shimmer = linear(ctx, x, 34, x, 178, [[0, '#ffffff00'], [.45, '#d6fff426'], [1, '#ffffff00']]);
+      box(ctx, x, 34, 3.2, 145, shimmer);
+    }
+    ctx.restore();
+  }
+}
+
 function paintSky(ctx, scene, tint) {
   box(ctx, 48, 11, 344, 338, linear(ctx, 0, 35, 0, 296, [[0, tint.sky], [.73, tint.horizon], [1, tint.ice]]));
-  const moonX = scene === 'train' ? 149 : 277;
-  const moonY = scene === 'cat' ? 111 : 99;
+  if (scene === 'pine') paintAurora(ctx, tint);
+  const moonX = scene === 'train' ? 149 : scene === 'pine' ? 128 : scene === 'alley' ? 226 : 277;
+  const moonY = scene === 'cat' ? 111 : scene === 'pine' ? 92 : scene === 'alley' ? 88 : 99;
+  const moonR = scene === 'alley' ? 14 : 17;
   circle(ctx, moonX, moonY, 66, radial(ctx, moonX, moonY, 66, [[0, tint.glow + '72'], [.32, tint.glow + '37'], [1, tint.glow + '00']]));
-  circle(ctx, moonX, moonY, 17, linear(ctx, moonX, moonY-17, moonX, moonY+17, [[0, '#fff2cf'], [1, '#c3d8df']]));
-  oval(ctx, moonX+5, moonY+4, 4.7, 2.4, '#768fa223', -.4);
-  circle(ctx, moonX-6, moonY-5, 2, '#768fa226');
-  const stars = randomFrom(123 + scene.length);
-  for (let index = 0; index < 74; index++) {
+  circle(ctx, moonX, moonY, moonR, linear(ctx, moonX, moonY-moonR, moonX, moonY+moonR, [[0, '#fff2cf'], [1, '#c3d8df']]));
+  oval(ctx, moonX+4.5, moonY+3.5, 4.3, 2.2, '#768fa223', -.4);
+  circle(ctx, moonX-5.5, moonY-4.5, 1.8, '#768fa226');
+  const starCount = scene === 'pine' ? 102 : 74;
+  const stars = randomFrom(123 + scene.length * 17);
+  for (let index = 0; index < starCount; index++) {
     const x = 66 + stars() * 308;
     const y = 28 + stars() * 185;
-    const size = .35 + stars() * .95;
+    const size = .35 + stars() * (scene === 'pine' ? 1.1 : .95);
     if (Math.hypot(x - moonX, y - moonY) < 22) continue;
-    ctx.globalAlpha = .2 + stars() * .65;
+    ctx.globalAlpha = .22 + stars() * .68;
     circle(ctx, x, y, size, index % 9 === 0 ? '#fff0c8' : '#edf8ff');
   }
   ctx.globalAlpha = 1;
   sparkle(ctx, 144, 111, 4.6, '#e2f5ffbe');
   sparkle(ctx, 309, 139, 4, '#f3deb8a8');
   sparkle(ctx, 215, 68, 4, '#f1f8ffb0');
+  if (scene === 'pine') {
+    sparkle(ctx, 286, 82, 5.2, '#e6fff8d4');
+    sparkle(ctx, 174, 62, 4.2, '#fff0c6cc');
+    sparkle(ctx, 326, 108, 3.8, '#d4f4ffc4');
+  }
 
   const peaks = [[50,205],[83,171],[101,178],[133,145],[166,181],[179,173],[204,198],[232,157],
     [252,173],[281,139],[314,173],[328,162],[352,184],[392,159],[400,288],[47,288]];
@@ -498,19 +570,321 @@ function paintCat(ctx, tint) {
   for (let x = 150; x < 298; x += 7) circle(ctx, x, 254, 1 + (x % 3) / 3, '#eef7f2');
 }
 
+function paintLantern(ctx, x, y, rx, ry, red = true) {
+  circle(ctx, x, y, ry * 3.1, radial(ctx, x, y, ry * 3.1, [
+    [0, red ? '#ff8b4a7a' : '#ffdb8a80'],
+    [.45, red ? '#ff6a3d33' : '#ffbe6633'],
+    [1, '#ff8b4a00']
+  ]));
+  const fill = radial(ctx, x - rx * .2, y - ry * .2, ry * 1.35, red
+    ? [[0, '#ffcf88'], [.42, '#ea6648'], [1, '#9c2c34']]
+    : [[0, '#fff7d4'], [.5, '#f6c878'], [1, '#b87643']]);
+  oval(ctx, x, y, rx, ry, fill);
+  for (const offset of [-ry * .42, 0, ry * .42]) {
+    const hw = Math.sqrt(Math.max(0, 1 - (offset / ry) ** 2)) * rx;
+    line(ctx, red ? '#6b1d2678' : '#7c4c2a66', .65, [[x - hw, y + offset], [x + hw, y + offset]]);
+  }
+  box(ctx, x - rx * .52, y - ry - 1.5, rx * 1.04, 2.2, '#241b22');
+  box(ctx, x - rx * .46, y + ry - .6, rx * .92, 2.1, '#241b22');
+}
+
+function paintAlley(ctx, tint) {
+  // Distant narrow alley silhouette and misty vanishing light
+  circle(ctx, 218, 224, 52, radial(ctx, 218, 224, 52, [[0, '#ffcb8a48'], [.5, tint.glow + '24'], [1, '#0000']]));
+  box(ctx, 184, 178, 24, 82, '#212a39');
+  box(ctx, 232, 176, 24, 84, '#1e2736');
+  polygon(ctx, '#dceaf0', [[182, 179], [208, 176], [208, 181], [182, 183]]);
+  polygon(ctx, '#dceaf0', [[230, 176], [258, 179], [258, 183], [230, 180]]);
+  box(ctx, 194, 200, 7, 10, '#f7be72a8');
+  box(ctx, 238, 198, 7, 10, '#a8e4ffa0');
+  circle(ctx, 218, 208, 2.2, '#ffe8b0');
+  circle(ctx, 218, 208, 15, radial(ctx, 218, 208, 15, [[0, '#ffd88a66'], [1, '#ffd88a00']]));
+
+  // Snowy stone lane with warm left reflection + cool vending-machine glow on right
+  polygon(ctx, linear(ctx, 0, 250, 0, 344, [[0, tint.shadow + 'c8'], [.42, '#c8dae5'], [1, tint.shadow]]),
+    [[198, 250], [238, 250], [306, 344], [134, 344]]);
+  oval(ctx, 176, 282, 74, 34, radial(ctx, 176, 282, 74, [[0, '#ffa95c78'], [.5, '#ff8e4736'], [1, '#ff8e4700']]));
+  oval(ctx, 258, 276, 78, 36, radial(ctx, 258, 276, 78, [[0, '#9beeff88'], [.48, '#66d6f53d'], [1, '#66d6f500']]));
+  for (const [x, y, w, h] of [[194, 276, 18, 5], [220, 284, 22, 6], [182, 297, 24, 6], [218, 304, 26, 7], [200, 319, 28, 7]]) {
+    oval(ctx, x, y, w * .5, h * .5, '#465e733b');
+  }
+
+  // Left wooden machiya / izakaya buildings
+  polygon(ctx, '#28212b', [[148, 166], [190, 174], [190, 264], [148, 268]]);
+  polygon(ctx, '#eef6f8', [[144, 166], [193, 173], [191, 178], [144, 171]]);
+  box(ctx, 159, 188, 15, 16, '#39282c');
+  box(ctx, 161, 190, 11, 12, '#f5ba6e');
+  line(ctx, '#583b32', .9, [[166.5, 190], [166.5, 202]]);
+
+  // Front-left izakaya facade
+  polygon(ctx, linear(ctx, 78, 0, 172, 0, [[0, '#261e27'], [.55, '#432e30'], [1, '#312329']]),
+    [[78, 148], [166, 160], [166, 276], [78, 276]]);
+  for (let y = 164; y <= 270; y += 7) {
+    line(ctx, '#1b141c6b', 1, [[80, y], [165, y + 2]]);
+  }
+  // Upper shoji window
+  box(ctx, 108, 170, 30, 21, '#251a20');
+  box(ctx, 110, 172, 26, 17, linear(ctx, 0, 172, 0, 189, [[0, '#ffe8a8'], [1, '#e8954c']]));
+  for (const x of [118, 127]) line(ctx, '#5d3a2f', 1, [[x, 172], [x, 189]]);
+  line(ctx, '#5d3a2f', 1, [[110, 180], [136, 180]]);
+
+  // Upper snow-capped roof
+  polygon(ctx, '#222836', [[72, 152], [116, 134], [174, 156], [166, 164], [74, 157]]);
+  polygon(ctx, '#edf5f8', [[72, 148], [116, 130], [176, 153], [168, 159], [115, 139], [74, 154]]);
+  line(ctx, '#fffdf4', 1.5, [[84, 144], [116, 131], [162, 149]]);
+
+  // Ground-floor warm glowing shoji door + indigo noren curtain
+  oval(ctx, 132, 246, 36, 30, radial(ctx, 132, 246, 36, [[0, '#ffb45c8a'], [1, '#ffb45c00']]));
+  box(ctx, 104, 220, 52, 54, '#271a1f');
+  box(ctx, 107, 223, 46, 48, linear(ctx, 0, 223, 0, 271, [[0, '#ffe5a3'], [.6, '#f4a253'], [1, '#cc703d']]));
+  for (const x of [118, 130, 142]) line(ctx, '#58372c', 1.2, [[x, 223], [x, 271]]);
+  for (const y of [235, 247, 259]) line(ctx, '#58372c', 1.1, [[107, y], [153, y]]);
+  // Noren curtain panels
+  for (let i = 0; i < 3; i++) {
+    const nx = 107 + i * 15.6;
+    rounded(ctx, nx, 222, 13.6, 19, 1.5, '#253c5e', '#172842');
+    circle(ctx, nx + 6.8, 231, 2.3, '#dce8f2a8');
+  }
+  // Protruding snow-dusted awning
+  polygon(ctx, '#2b303e', [[94, 211], [172, 214], [168, 223], [92, 219]]);
+  polygon(ctx, '#eef6f8', [[94, 208], [174, 212], [170, 217], [92, 214]]);
+  for (const [x, l] of [[104, 5], [126, 4], [152, 6], [167, 5]]) {
+    line(ctx, '#d4edf5', 1.1, [[x, 216], [x, 216 + l]]);
+  }
+  // Vertical glowing izakaya sign
+  rounded(ctx, 166, 180, 14, 34, 2.5, '#ffe7ad', '#5e3c2d');
+  circle(ctx, 173, 197, 20, radial(ctx, 173, 197, 20, [[0, '#ffd48566'], [1, '#ffd48500']]));
+  for (const y of [187, 194, 201, 208]) line(ctx, '#6e372c', 1.2, [[170, y], [176, y]]);
+
+  // Right alley buildings
+  polygon(ctx, '#202938', [[248, 168], [292, 162], [292, 262], [248, 260]]);
+  polygon(ctx, '#e4f0f5', [[245, 167], [294, 161], [294, 166], [245, 171]]);
+
+  // Front-right dark slate/timber shop building
+  polygon(ctx, linear(ctx, 264, 0, 362, 0, [[0, '#2a3342'], [.6, '#232c3b'], [1, '#1a2230']]),
+    [[266, 154], [360, 144], [360, 276], [266, 274]]);
+  polygon(ctx, '#202938', [[258, 155], [322, 134], [366, 148], [360, 155], [264, 162]]);
+  polygon(ctx, '#eaf4f8', [[258, 151], [322, 130], [366, 144], [361, 150], [322, 138], [262, 156]]);
+  // Warm right-side upper window
+  box(ctx, 304, 174, 26, 19, '#1b2230');
+  box(ctx, 306, 176, 22, 15, linear(ctx, 0, 176, 0, 191, [[0, '#ffe3a6'], [1, '#df9352']]));
+  line(ctx, '#4f3834', 1, [[317, 176], [317, 191]]);
+  // Small glowing door right of vending machine
+  box(ctx, 304, 225, 30, 48, '#231e28');
+  box(ctx, 307, 228, 24, 34, linear(ctx, 0, 228, 0, 262, [[0, '#ffdc9c'], [1, '#d88246']]));
+  line(ctx, '#4d3530', 1.1, [[319, 228], [319, 262]]);
+  polygon(ctx, '#283140', [[298, 214], [346, 212], [346, 220], [298, 222]]);
+  polygon(ctx, '#eaf4f8', [[298, 211], [346, 209], [346, 215], [298, 217]]);
+
+  // Hero Glowing Japanese Vending Machine (自動販売機)
+  oval(ctx, 274, 236, 54, 48, radial(ctx, 274, 236, 54, [[0, '#aef2ff78'], [.48, '#66d2f532'], [1, '#66d2f500']]));
+  rounded(ctx, 255, 206, 38, 66, 3, '#d9e5ee', '#2b3949');
+  // Snow cap on top of vending machine
+  polygon(ctx, '#f2f9fc', [[254, 206], [294, 206], [292, 210], [256, 210]]);
+  // Crimson lower band
+  box(ctx, 256, 245, 36, 26, '#b94148');
+  box(ctx, 256, 245, 36, 2.5, '#f2d3b3');
+  // Illuminated drink display case
+  rounded(ctx, 259, 211, 30, 31, 1.5, linear(ctx, 0, 211, 0, 242, [[0, '#f2feff'], [.55, '#c7f4ff'], [1, '#92e1fa']]), '#426073');
+  const rows = [
+    ['#d94b54', '#e8a846', '#56a868', '#3e7cc2', '#f2efe8', '#d94b54'],
+    ['#488ad1', '#f0c458', '#d6514b', '#5ea66a', '#488ad1', '#e88b48'],
+    ['#d94b54', '#5c9e64', '#f2efe8', '#d94b54', '#e8a846', '#3e7cc2']
+  ];
+  rows.forEach((cans, rIdx) => {
+    const ry = 214 + rIdx * 9.5;
+    cans.forEach((col, cIdx) => {
+      box(ctx, 261 + cIdx * 4.4, ry, 3.2, 5.8, col);
+      box(ctx, 261 + cIdx * 4.4, ry, 3.2, 1.1, '#ffffffaa');
+    });
+    // Cold (blue) and hot (red) indicator strips
+    box(ctx, 260.5, ry + 6.5, 13, 1.4, '#3a8ee0');
+    box(ctx, 274.5, ry + 6.5, 13, 1.4, '#df4b48');
+  });
+  // Dispenser flap and coin panel
+  rounded(ctx, 261, 255, 22, 11, 1.5, '#1d2735', '#52343c');
+  box(ctx, 263, 257, 18, 3, '#7bd9f53d');
+  box(ctx, 285, 250, 4.5, 8, '#263242');
+  circle(ctx, 287.2, 252, 1, '#9bf7c4');
+
+  // Overhead power lines & lantern wire across the alley
+  ctx.strokeStyle = '#18212ea8';
+  ctx.lineWidth = .9;
+  for (const [x1, y1, cx, cy, x2, y2] of [
+    [122, 148, 214, 166, 308, 148],
+    [152, 166, 218, 181, 284, 165],
+    [164, 182, 216, 194, 264, 182]
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cx, cy, x2, y2);
+    ctx.stroke();
+  }
+
+  // Hanging glowing chochin paper lanterns
+  paintLantern(ctx, 162, 228, 6, 8.2, true);
+  paintLantern(ctx, 182, 198, 5, 7, false);
+  paintLantern(ctx, 206, 189, 4.4, 6.2, true);
+  paintLantern(ctx, 232, 189, 4.4, 6.2, false);
+  paintLantern(ctx, 252, 197, 5, 7, true);
+  paintLantern(ctx, 114, 226, 5.4, 7.4, true);
+
+  // Soft snow drifts tucking building bases into the snowbank
+  oval(ctx, 116, 276, 48, 10, tint.ice + 'd8');
+  oval(ctx, 314, 276, 48, 10, tint.ice + 'd8');
+}
+
+function paintStar(ctx, x, y, outerR, innerR, fill) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = -Math.PI / 2 + i * Math.PI / 5;
+    const px = x + Math.cos(angle) * r;
+    const py = y + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function paintStarryPine(ctx, tint) {
+  // Warm golden glow reflected on the snowbank beneath the tree
+  oval(ctx, 220, 280, 116, 32, radial(ctx, 220, 280, 116, [[0, '#ffd4857a'], [.45, '#f2b76b33'], [1, '#f2b76b00']]));
+  oval(ctx, 220, 278, 66, 12, tint.shadow + '96');
+
+  // Trunk
+  rounded(ctx, 211, 252, 18, 27, 2, linear(ctx, 211, 0, 229, 0, [[0, '#3a241f'], [.5, '#684435'], [1, '#2f1d1a']]));
+
+  // Grand 7-tier decorated Christmas tree
+  const tiers = [
+    { topY: 106, w: 19, h: 30 },
+    { topY: 124, w: 30, h: 35 },
+    { topY: 145, w: 41, h: 38 },
+    { topY: 168, w: 52, h: 42 },
+    { topY: 193, w: 63, h: 45 },
+    { topY: 219, w: 74, h: 47 },
+    { topY: 244, w: 84, h: 40 }
+  ];
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    const { topY, w, h } = tiers[i];
+    const bot = topY + h;
+    // Deep shadow underside
+    polygon(ctx, '#0b2528', [
+      [220, topY], [220 + w * .56, topY + h * .55], [220 + w, bot],
+      [220 + w * .45, bot - 3], [220, bot + 5], [220 - w * .45, bot - 3],
+      [220 - w, bot], [220 - w * .56, topY + h * .55]
+    ]);
+    // Rich conifer body
+    const boughGrad = linear(ctx, 220 - w, topY, 220 + w, bot, [
+      [0, '#1f5a4a'], [.48, '#14443c'], [1, tint.pine]
+    ]);
+    polygon(ctx, boughGrad, [
+      [220, topY], [220 + w * .52, topY + h * .52], [220 + w * .95, bot - 2],
+      [220 + w * .42, bot - 5], [220, bot + 2], [220 - w * .42, bot - 5],
+      [220 - w * .95, bot - 2], [220 - w * .52, topY + h * .52]
+    ]);
+    // Crisp snow-frosted branch tips on both sides
+    ctx.globalAlpha = .72;
+    polygon(ctx, tint.ice, [
+      [220, topY + 2], [220 - w * .22, topY + h * .44], [220 - w * .84, bot - 4],
+      [220 - w * .48, bot - 7], [220 - w * .4, topY + h * .48]
+    ]);
+    ctx.globalAlpha = .46;
+    polygon(ctx, '#eef9fd', [
+      [220, topY + 2], [220 + w * .24, topY + h * .44], [220 + w * .82, bot - 4],
+      [220 + w * .48, bot - 7], [220 + w * .38, topY + h * .48]
+    ]);
+    ctx.globalAlpha = 1;
+  }
+
+  // Draped golden tinsel garlands and warm fairy lights
+  const garlands = [
+    [206, 134, 220, 144, 234, 136],
+    [194, 158, 220, 171, 246, 160],
+    [183, 184, 220, 200, 257, 186],
+    [172, 212, 220, 230, 268, 214],
+    [161, 240, 220, 260, 279, 242]
+  ];
+  for (const [x1, y1, cx, cy, x2, y2] of garlands) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cx, cy, x2, y2);
+    ctx.strokeStyle = '#f3cc808c';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    const bulbs = 6;
+    for (let b = 0; b <= bulbs; b++) {
+      const t = b / bulbs;
+      const mt = 1 - t;
+      const bx = mt * mt * x1 + 2 * mt * t * cx + t * t * x2;
+      const by = mt * mt * y1 + 2 * mt * t * cy + t * t * y2;
+      circle(ctx, bx, by, 7, radial(ctx, bx, by, 7, [[0, '#ffdc8a7a'], [1, '#ffdc8a00']]));
+      circle(ctx, bx, by, 1.5, '#fff6cc');
+    }
+  }
+
+  // Jewel-toned glass ornaments with specular glint
+  const ornaments = [
+    [220, 129, '#f3c46b'],
+    [209, 151, '#df5569'], [232, 153, '#7ce3cc'],
+    [198, 175, '#f5efe6'], [221, 179, '#f3c46b'], [243, 177, '#df5569'],
+    [188, 203, '#7ce3cc'], [211, 206, '#df5569'], [233, 204, '#f3c46b'], [254, 204, '#f5efe6'],
+    [176, 231, '#f3c46b'], [199, 234, '#7ce3cc'], [222, 235, '#df5569'], [245, 233, '#f5efe6'], [265, 231, '#f3c46b'],
+    [168, 257, '#df5569'], [194, 260, '#f3c46b'], [219, 262, '#7ce3cc'], [246, 260, '#df5569'], [271, 256, '#7ce3cc']
+  ];
+  for (const [ox, oy, col] of ornaments) {
+    circle(ctx, ox, oy + .9, 3.2, '#09182075');
+    circle(ctx, ox, oy, 3.1, col);
+    circle(ctx, ox - 1, oy - 1, .95, '#ffffffcc');
+  }
+
+  // Radiant golden star topper
+  circle(ctx, 220, 102, 34, radial(ctx, 220, 102, 34, [[0, '#fff2b09c'], [.36, '#ffcb6e4a'], [1, '#ffcb6e00']]));
+  sparkle(ctx, 220, 102, 15, '#fff4be85');
+  paintStar(ctx, 220, 102, 10.5, 4.6, '#f6c86a');
+  paintStar(ctx, 220, 102, 6.2, 2.8, '#fff7d4');
+
+  // Wrapped miniature gifts nestled in the snow at the tree base
+  const gifts = [
+    [179, 267, 18, 14, '#c74a5a', '#f5d28c'],
+    [199, 270, 14, 12, '#3a6c60', '#f7ebd4'],
+    [226, 271, 17, 12, '#e3b366', '#9e3545'],
+    [246, 267, 16, 14, '#3d5e85', '#eaf3f8']
+  ];
+  for (const [gx, gy, gw, gh, fill, ribbon] of gifts) {
+    oval(ctx, gx + gw * .5, gy + gh + 1, gw * .65, 3, tint.shadow + '80');
+    rounded(ctx, gx, gy, gw, gh, 1.5, fill, '#1a232e66');
+    box(ctx, gx + gw * .5 - 1.3, gy, 2.6, gh, ribbon);
+    box(ctx, gx, gy + gh * .45 - 1, gw, 2.2, ribbon);
+    oval(ctx, gx + gw * .5 - 2.3, gy - 1.2, 2.6, 1.4, ribbon, -.3);
+    oval(ctx, gx + gw * .5 + 2.3, gy - 1.2, 2.6, 1.4, ribbon, .3);
+  }
+}
+
 function paintLandscape(ctx, scene, tint) {
   const random = randomFrom(991);
   for (let x = 79; x < 370; x += 9 + random() * 8) {
     const height = 21 + random() * 41;
-    if (scene !== 'cat' || x < 146 || x > 296) pine(ctx, x, 261 - random() * 19, height, tint, .38);
+    const clearCenter = (scene === 'cat' && x >= 146 && x <= 296)
+      || (scene === 'alley' && x >= 88 && x <= 352)
+      || (scene === 'pine' && x >= 148 && x <= 292);
+    if (!clearCenter) pine(ctx, x, 261 - random() * 19, height, tint, .38);
   }
   paintSnowbank(ctx, tint);
   if (scene === 'cabin') paintCabin(ctx, tint);
   if (scene === 'train') paintTrain(ctx, tint);
   if (scene === 'cat') paintCat(ctx, tint);
+  if (scene === 'alley') paintAlley(ctx, tint);
+  if (scene === 'pine') paintStarryPine(ctx, tint);
   const front = scene === 'train'
     ? [[79,299,77],[98,300,63],[352,304,70],[374,303,85]]
-    : [[91,290,85],[112,284,65],[124,293,49],[307,287,48],[336,291,71],[354,291,83]];
+    : scene === 'alley'
+      ? [[76,298,64],[364,298,66]]
+      : scene === 'pine'
+        ? [[88,294,76],[112,289,55],[328,289,55],[352,294,76]]
+        : [[91,290,85],[112,284,65],[124,293,49],[307,287,48],[336,291,71],[354,291,83]];
   for (const [x,y,h] of front) {
     oval(ctx, x+3, y-3, h*.29, 4, tint.shadow + '69', -.06);
     pine(ctx, x, y, h, tint, .95);
@@ -720,8 +1094,8 @@ function sceneLayers(scene, theme, resolution) {
   paintSky(sky, scene, tint);
   paintLandscape(land, scene, tint);
   paintGlass(glass, tint);
-  // Keep enough layers for the current scene and thumbnails without retaining every DPR.
-  if (layerCache.size >= 13) layerCache.delete(layerCache.keys().next().value);
+  // Keep enough layers for all 5 scenes and thumbnails without retaining every DPR.
+  if (layerCache.size >= 24) layerCache.delete(layerCache.keys().next().value);
   const result = { sky: layers[0], land: layers[1], glass: layers[2] };
   layerCache.set(key, result);
   return result;
@@ -771,7 +1145,7 @@ function drawPreview(canvas, gift, panorama = false) {
   const ctx = canvas.getContext('2d');
   const layers = sceneLayers(gift.scene, gift.theme, 1);
   if (panorama) {
-    const y = gift.scene === 'cat' ? 112 : 147;
+    const y = gift.scene === 'cat' ? 112 : gift.scene === 'pine' ? 84 : gift.scene === 'alley' ? 140 : 147;
     ctx.drawImage(layers.sky, 71, y, 298, 130, 0, 0, canvas.width, canvas.height);
     ctx.drawImage(layers.land, 71, y, 298, 130, 0, 0, canvas.width, canvas.height);
     return;
@@ -1614,6 +1988,20 @@ function initialize() {
       messageInput.focus();
     });
   }
+  const surpriseButton = $('surprise');
+  if (surpriseButton) {
+    surpriseButton.addEventListener('click', () => {
+      const surprise = pickSurprise(current);
+      messageInput.value = surprise.msg;
+      messageInput.setCustomValidity('');
+      form.elements.scene.value = surprise.scene;
+      form.elements.theme.value = surprise.theme;
+      syncForm(true);
+      globe.move(34, -20, 1.9);
+      playCurrent();
+      say('Surprise globe ready: ' + SCENES[surprise.scene] + ' with ' + THEMES[surprise.theme].name + ' tint.');
+    });
+  }
 
   function reportMissingGiftField() {
     const field = current.to ? messageInput : recipientInput;
@@ -1778,7 +2166,20 @@ function initialize() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { encodeGift, decodeGift, normalizeGift, melodyFor, pitchHeight, hashText, characters, ShelfStore };
+  module.exports = {
+    SCENES,
+    THEMES,
+    SURPRISE_NOTES,
+    pickSurprise,
+    encodeGift,
+    decodeGift,
+    normalizeGift,
+    melodyFor,
+    pitchHeight,
+    hashText,
+    characters,
+    ShelfStore
+  };
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') initialize();

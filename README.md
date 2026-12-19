@@ -15,10 +15,10 @@ Open `http://localhost:8000`. For a gift link that another device can open, use 
 ## What you can do
 
 - Tap, drag, or flick the globe to move the snow and hear a chime. Keyboard users can activate the globe or use **Play chime**. Supported touch devices can opt into motion sensing.
-- Write a note of up to 80 characters in your language, including Japanese and emoji. The eight-dot melody preview updates as the tune changes. During playback, the dots light in sequence even with sound off. Choose Snowy Cabin, Night Train, or Cat at the Window, and give the scene one of three glass tints.
+- Write a note of up to 80 characters in your language, including Japanese and emoji, or tap **Surprise me** to fill a random note, scene, and glass tint in one tap. The eight-dot melody preview updates as the tune changes. During playback, the dots light in sequence even with sound off. Choose Snowy Cabin, Night Train, Cat at the Window, Tokyo Alley, or Starry Pine, and give the scene one of three glass tints.
 - Use **Copy gift link** below the globe after entering a recipient and note, or use **Seal & share** to also add the globe to your local shelf. Opening the link reveals a frosted, ribbon-wrapped globe. Shake it to uncover the note and play the chime.
 - Pick from six sample globes on the Global Shelf, alongside globes made on the current device. Rings and counters also belong to this browser.
-- Select **Save postcard** below the globe for a 1080 × 1350 PNG with the scene, recipient, and note. The footer’s **Build Log** records both versions.
+- Select **Save postcard** below the globe for a 1080 × 1350 PNG with the scene, recipient, and note. The footer’s **Build Log** records every release.
 
 ## 30-second judge walkthrough
 
@@ -42,6 +42,10 @@ node --check app.js
 ```
 
 ## Version log
+
+**v3 · 2026-12-20**
+
+Production polish. Adds two new hand-drawn miniature scenes — **Tokyo Alley** (lantern-lit winter lane with glowing vending machine) and **Starry Pine** (decorated Christmas tree under northern lights) — a one-tap **Surprise me** inspiration button, and subtle reduced-motion-safe aurora and star twinkle in the night sky backdrop.
 
 **v2 · 2026-12-19**
 

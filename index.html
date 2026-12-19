@@ -26,6 +26,7 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="page-sky" aria-hidden="true"></div>
   <a class="skip-link" href="#main">Skip to snowglobe</a>
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5.3 16.7a8 8 0 1 1 13.4 0M6 17h12l2 3H4zM12 6v7m-3.5-3.5h7M9.6 7.1l4.8 4.8m0-4.8-4.8 4.8"/></symbol>
@@ -83,7 +84,10 @@
       </section>
 
       <section class="maker" id="maker" aria-labelledby="maker-title">
-        <h2 id="maker-title">Make yours</h2>
+        <div class="maker-header">
+          <h2 id="maker-title">Make yours</h2>
+          <button type="button" id="surprise" class="surprise-button"><svg aria-hidden="true"><use href="#i-spark"/></svg><span>Surprise me</span></button>
+        </div>
         <form id="gift-form">
           <div class="name-fields">
             <label for="recipient">To <input id="recipient" name="to" placeholder="Recipient’s name" required autocomplete="off" dir="auto"></label>
@@ -151,6 +155,8 @@
   <dialog id="log-dialog" aria-labelledby="log-title">
     <button class="dialog-close" type="button" aria-label="Close build log" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="log-title">Build Log</h2>
+    <p class="log-date"><time datetime="2026-12-20">December 20, 2026</time> · v3</p>
+    <p>Added two hand-drawn miniature scenes — Tokyo Alley (lantern-lit winter lane with glowing vending machine) and Starry Pine (decorated Christmas tree under northern lights) — plus a one-tap Surprise me button and subtle aurora/twinkle sky polish with reduced-motion support.</p>
     <p class="log-date"><time datetime="2026-12-19">December 19, 2026</time> · v2</p>
     <p>Peer feedback fix. Feedback called for clearer melody changes, visible playback when sound can’t be heard, a more readable snowglobe, and easier sharing. This update adds a melody preview, visual playback, brighter falling snow, and copy and save buttons beneath the globe.</p>
     <p class="log-date"><time datetime="2026-12-19">December 19, 2026</time> · v1</p>

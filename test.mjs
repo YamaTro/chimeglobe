@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  SCENES,
+  SURPRISE_NOTES,
+  THEMES,
   ShelfStore,
   characters,
   decodeGift,
@@ -8,6 +11,7 @@ import {
   hashText,
   melodyFor,
   normalizeGift,
+  pickSurprise,
   pitchHeight
 } from './app.js';
 
@@ -120,4 +124,49 @@ test('ShelfStore works without localStorage and prevents duplicate gifts and dup
   const after = await ShelfStore.getAll();
   assert.equal(after.find(item => item.id === created.id)?.belled, true);
   assert.equal(after.find(item => item.id === 'seed-june')?.bells, 1);
+});
+
+test('all 5 scenes including Tokyo Alley and Starry Pine round-trip with backward compatibility', () => {
+  assert.deepEqual(Object.keys(SCENES), ['cabin', 'train', 'cat', 'alley', 'pine']);
+  for (const [scene, label] of Object.entries(SCENES)) {
+    assert.ok(label.length > 0);
+    const sample = { to: 'Hana', msg: 'Warm winter wishes ✨', scene, theme: 'midnight' };
+    const encoded = encodeGift(sample);
+    assert.deepEqual(decodeGift('#gift=' + encoded), sample);
+  }
+  // Verify v1/v2 encoded payload for legacy scene id still decodes identically.
+  const legacyPayload = Buffer.from(JSON.stringify({
+    to: 'June',
+    msg: 'Snow much love!',
+    scene: 'cabin',
+    theme: 'cranberry'
+  })).toString('base64url');
+  assert.deepEqual(decodeGift('#gift=' + legacyPayload), {
+    to: 'June',
+    msg: 'Snow much love!',
+    scene: 'cabin',
+    theme: 'cranberry'
+  });
+});
+
+test('pickSurprise returns valid random note, scene, and theme without repeating current values', () => {
+  const current = { msg: SURPRISE_NOTES[0], scene: 'cabin', theme: 'midnight' };
+  const seenScenes = new Set();
+  const seenThemes = new Set();
+  for (let i = 0; i < 40; i++) {
+    const r = (i * 0.273) % 1;
+    const picked = pickSurprise(current, () => r);
+    assert.ok(SURPRISE_NOTES.includes(picked.msg));
+    assert.ok(Object.hasOwn(SCENES, picked.scene));
+    assert.ok(Object.hasOwn(THEMES, picked.theme));
+    assert.notEqual(picked.msg, current.msg);
+    assert.notEqual(picked.scene, current.scene);
+    assert.notEqual(picked.theme, current.theme);
+    seenScenes.add(picked.scene);
+    seenThemes.add(picked.theme);
+  }
+  assert.ok(seenScenes.has('alley'));
+  assert.ok(seenScenes.has('pine'));
+  assert.equal(seenScenes.size, 4);
+  assert.equal(seenThemes.size, 2);
 });
