@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  characters,
+  decodeGift,
+  encodeGift,
+  hashText,
+  melodyFor,
+  normalizeGift
+} from './app.js';
+
+const gift = {
+  to: 'みか 👩🏽‍🚀',
+  msg: '雪の夜に、あたたかい思いを。🎄✨',
+  scene: 'train',
+  theme: 'evergreen',
+  from: 'ゆう'
+};
+
+test('gift links round-trip UTF-8 notes, names, and emoji', () => {
+  const encoded = encodeGift(gift);
+  assert.match(encoded, /^[A-Za-z0-9_-]+$/);
+  assert.deepEqual(JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')), gift);
+  assert.deepEqual(decodeGift('#gift=' + encoded), gift);
+  assert.deepEqual(decodeGift(encoded), gift);
+});
+
+test('optional sender and unexpected fields stay out of the payload', () => {
+  const minimal = { to: 'Jun', msg: 'Happy holidays', scene: 'cabin', theme: 'midnight' };
+  assert.deepEqual(decodeGift(encodeGift({ ...minimal, from: ' ', id: 'ignored' })), minimal);
+});
+
+test('limits keep whole emoji sequences and accept Japanese at the boundary', () => {
+  const emoji = '👩🏽‍🚀';
+  const exact = '雪'.repeat(79) + emoji;
+  const normalized = normalizeGift({ ...gift, to: 'あ'.repeat(31) + emoji + '後', msg: exact + '後' });
+  assert.equal(characters(normalized.to).length, 32);
+  assert.equal(normalized.to, 'あ'.repeat(31) + emoji);
+  assert.equal(characters(normalized.msg).length, 80);
+  assert.equal(normalized.msg, exact);
+  assert.deepEqual(decodeGift(encodeGift(normalized)), normalized);
+});
+
+test('bad links fail safely and a one-line note normalizes line separators', () => {
+  const base64url = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  for (const invalid of [
+    null, '', '#gift=', '#gift=_', '#gift=?!', '#gift=' + 'a'.repeat(16001), '_w',
+    base64url(null), base64url([]), base64url({ ...gift, scene: 'constructor' }),
+    base64url({ ...gift, to: ' ' }), base64url({ ...gift, msg: 13 }),
+    base64url({ ...gift, theme: 'unknown' })
+  ]) assert.equal(decodeGift(invalid), null);
+  assert.throws(() => encodeGift({ ...gift, msg: '' }), TypeError);
+  assert.equal(normalizeGift({ ...gift, msg: '雪\nだね' }).msg, '雪 だね');
+});
+
+test('the same note produces the same eight pitches across calls', () => {
+  const expected = [79, 76, 74, 74, 79, 79, 84, 84];
+  assert.deepEqual(melodyFor('メリークリスマス！🎄'), expected);
+  assert.deepEqual(melodyFor('メリークリスマス！🎄'), expected);
+  assert.notDeepEqual(melodyFor('Snow much love!'), expected);
+  assert.deepEqual(melodyFor('Café ☕'), melodyFor('Cafe\u0301 ☕'));
+  assert.equal(hashText('hello'), 0x4f9f2cab);
+});
+
+test('songs stay on the selected major pentatonic scale and end on its root', () => {
+  const roots = [65, 67, 69, 72];
+  for (const note of ['', '❄️', 'A little warmth', '星の夜', ...Array.from({ length: 60 }, (_, i) => 'wish ' + i)]) {
+    const pitches = melodyFor(note);
+    const root = roots[hashText(note.normalize('NFC')) % roots.length];
+    assert.equal(pitches.length, 8);
+    assert.ok(pitches.every(pitch => Number.isInteger(pitch) && [0, 2, 4, 7, 9].includes((pitch - root) % 12)));
+    assert.ok([root, root + 12].includes(pitches.at(-1)));
+  }
+});

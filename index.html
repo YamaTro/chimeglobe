@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1420">
+  <meta name="description" content="Turn a holiday note into a shakeable snowglobe with its own music-box chime.">
+  <title>ChimeGlobe — A little winter to send</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5.3 16.7a8 8 0 1 1 13.4 0M6 17h12l2 3H4zM12 6v7m-3.5-3.5h7M9.6 7.1l4.8 4.8m0-4.8-4.8 4.8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 6-2.5 6.5-2.5 8h17C20.5 14.5 18 14 18 8m-8 11a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 4 4M15 8h.01"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13m0-13c0-2.6-1.5-4-3.2-4-3 0-3 4 0 4zm0 0c0-2.6 1.5-4 3.2-4 3 0 3 4 0 4z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-shake" viewBox="0 0 24 24"><path d="M8 17a6 6 0 1 1 8 0M7 18h10l1.5 3h-13zM4 7 2 9l2 2m16-4 2 2-2 2"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#" aria-label="ChimeGlobe home"><span class="brand-mark"><svg><use href="#i-logo"/></svg></span>ChimeGlobe</a>
+      <nav aria-label="Main navigation">
+        <a href="#shelf">Global Shelf</a>
+        <button id="mute" class="sound-button" type="button" aria-pressed="false" aria-label="Mute chimes"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound on</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro" id="intro">
+      <h1 id="page-title">A little winter to send.</h1>
+      <p id="page-description">Turn a holiday note into a snowglobe with its own music-box chime.</p>
+    </div>
+    <div class="workbench" id="workbench">
+      <section class="stage" aria-label="Interactive snowglobe preview" id="stage">
+        <div class="stage-sky" aria-hidden="true"></div>
+        <div class="stage-heading"><span class="scene-dot" aria-hidden="true"></span><span id="preview-scene">Snowy Cabin</span></div>
+        <button type="button" class="motion-button" id="enable-motion" hidden>Enable motion</button>
+        <button type="button" id="globe-button" class="globe-button" aria-label="Shake Snowy Cabin snowglobe">
+          <canvas id="globe" width="440" height="438" aria-hidden="true"></canvas>
+        </button>
+        <p id="globe-hint" class="globe-hint"><svg aria-hidden="true"><use href="#i-shake"/></svg><span>Tap or drag to shake</span></p>
+        <div class="stage-actions">
+          <button type="button" id="play"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play chime</span></button>
+          <span class="action-divider" aria-hidden="true"></span>
+          <button type="button" id="postcard"><svg aria-hidden="true"><use href="#i-image"/></svg><span>Save postcard</span></button>
+        </div>
+      </section>
+
+      <section class="maker" id="maker" aria-labelledby="maker-title">
+        <h2 id="maker-title">Make yours</h2>
+        <form id="gift-form">
+          <div class="name-fields">
+            <label for="recipient">To <input id="recipient" name="to" placeholder="Recipient’s name" required autocomplete="off" dir="auto"></label>
+            <label for="sender">From <span class="optional">(optional)</span><input id="sender" name="from" placeholder="Your name" autocomplete="off" dir="auto"></label>
+          </div>
+          <label for="message" class="message-label">Holiday note <span id="character-count" aria-hidden="true">0 / 80</span></label>
+          <input id="message" name="msg" placeholder="Write a little winter wish…" required autocomplete="off" aria-describedby="message-limit" dir="auto">
+          <span id="message-limit" class="sr-only">Up to 80 characters.</span>
+          <div class="examples" aria-label="Example notes">
+            <span>Try</span>
+            <button type="button" data-note="Snow much love!">Snow much love!</button>
+            <button type="button" data-note="Wish you were here ❄️">Wish you were here</button>
+            <button type="button" data-note="メリークリスマス！🎄" lang="ja">メリークリスマス</button>
+          </div>
+
+          <fieldset>
+            <legend>Scene</legend>
+            <div class="scene-picker" id="scene-picker"></div>
+          </fieldset>
+          <fieldset class="theme-field">
+            <legend>Glass tint</legend>
+            <div class="theme-picker" id="theme-picker"></div>
+          </fieldset>
+
+          <button class="primary" type="submit"><svg aria-hidden="true"><use href="#i-gift"/></svg>Seal &amp; share</button>
+        </form>
+      </section>
+
+      <section class="maker gift-panel" id="gift-panel" aria-labelledby="gift-title" hidden>
+        <div class="gift-emblem" aria-hidden="true"><svg><use href="#i-gift"/></svg></div>
+        <h2 id="gift-title"></h2>
+        <p id="gift-instruction">Tap the globe to unwrap it and hear its chime.</p>
+        <blockquote id="gift-note" dir="auto" hidden></blockquote>
+        <p id="gift-from" dir="auto" hidden></p>
+        <button class="primary" type="button" id="unwrap">Unwrap the globe</button>
+        <button class="primary" type="button" id="make-back" hidden><svg aria-hidden="true"><use href="#i-gift"/></svg>Make one back in 15 seconds</button>
+      </section>
+    </div>
+
+    <section class="shelf" id="shelf" aria-labelledby="shelf-title">
+      <div class="shelf-heading">
+        <div><h2 id="shelf-title">Global Shelf</h2><p>Six winter wishes, plus the globes you make on this device.</p></div>
+        <svg class="shelf-star" aria-hidden="true"><use href="#i-spark"/></svg>
+      </div>
+      <div id="shelf-list" class="shelf-list"></div>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <p>Built in 30 hours for Merry Shipmas - Open Build + Shelled AI</p>
+    <div><span id="counters">0 globes made · 0 shakes</span><button id="build-log" type="button">Build Log</button></div>
+  </footer>
+
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <button class="dialog-close" type="button" aria-label="Close share dialog" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="share-title">Your globe is sealed</h2>
+    <p>Send this link to <strong id="share-recipient" dir="auto"></strong>. They can shake the globe to open it.</p>
+    <label for="gift-url">Gift link</label>
+    <input id="gift-url" type="text" readonly spellcheck="false" dir="ltr">
+    <p class="file-note" id="file-note" hidden>A file link opens on this device. To send a link someone else can open, make your globe from a hosted copy of ChimeGlobe.</p>
+    <div class="dialog-actions"><button class="primary" id="copy-link" type="button">Copy link</button><button class="secondary" id="native-share" type="button" hidden>Share</button></div>
+    <p class="dialog-status" id="share-status" role="status"></p>
+  </dialog>
+
+  <dialog id="log-dialog" aria-labelledby="log-title">
+    <button class="dialog-close" type="button" aria-label="Close build log" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="log-title">Build Log</h2>
+    <p class="log-date"><time datetime="2026-12-19">December 19, 2026</time> · v1</p>
+    <p>The first Merry Shipmas build includes three hand-drawn scenes, a note-specific chime, sealed gift links, a shelf saved on this device, and PNG postcards.</p>
+  </dialog>
+  <p id="status" class="sr-only" role="status"></p>
+  <noscript><p class="no-script">Enable JavaScript to shake and share ChimeGlobe snowglobes.</p></noscript>
+</body>
+</html>
