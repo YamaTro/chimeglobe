@@ -80,18 +80,29 @@ function randomFrom(seed) {
   };
 }
 
+const MELODY_ROOTS = [65, 67, 69, 72];
+const MELODY_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+const CHIME_OFFSETS = [0, 245, 490, 735, 1100, 1345, 1590, 1955];
+const CHIME_DECAY = .95;
+const CHIME_LENGTH = CHIME_OFFSETS.at(-1) + CHIME_DECAY * 1000 + 15;
+
 function melodyFor(value) {
   const hash = hashText(value.normalize('NFC'));
   const random = randomFrom(hash);
-  const root = [65, 67, 69, 72][hash % 4];
-  const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+  const root = MELODY_ROOTS[hash % MELODY_ROOTS.length];
   let position = 2 + (hash >>> 8) % 4;
   return Array.from({ length: 8 }, (_, index) => {
     const step = Math.floor(random() * 5) - 2;
-    position = Math.max(0, Math.min(scale.length - 1, position + step));
-    const pitch = index === 7 ? (position >= 4 ? 12 : 0) : scale[position];
+    position = Math.max(0, Math.min(MELODY_SCALE.length - 1, position + step));
+    const pitch = index === 7 ? (position >= 4 ? 12 : 0) : MELODY_SCALE[position];
     return root + pitch;
   });
+}
+
+function pitchHeight(pitch) {
+  const lowest = MELODY_ROOTS[0];
+  const highest = MELODY_ROOTS.at(-1) + MELODY_SCALE.at(-1);
+  return 100 * (pitch - lowest) / (highest - lowest);
 }
 
 const WIDTH = 440;
@@ -718,10 +729,10 @@ function sceneLayers(scene, theme, resolution) {
 
 function paintFlakes(ctx, flakes, time = 0, calm = false) {
   for (const flake of flakes) {
-    const glint = calm ? .95 : .84 + Math.sin(time*1.7 + flake.phase)*.16;
+    const glint = calm ? .95 : .88 + Math.sin(time*1.7 + flake.phase)*.12;
     ctx.globalAlpha = flake.opacity * glint;
-    if (flake.spark) sparkle(ctx, flake.x, flake.y, flake.size * 2.5, '#f8faf0');
-    else circle(ctx, flake.x, flake.y, flake.size, '#eff8ff');
+    if (flake.spark) sparkle(ctx, flake.x, flake.y, flake.size * 2.5, '#fff8e7');
+    else circle(ctx, flake.x, flake.y, flake.size, '#f3faff');
   }
   ctx.globalAlpha = 1;
 }
@@ -747,11 +758,11 @@ function createFlakes(count, random = Math.random) {
     return {
       x: CX + Math.cos(angle)*distance,
       y: CY + Math.sin(angle)*distance,
-      vx: 0, vy: 0, rest: 0,
-      size: .44 + Math.pow(random(), 2.2)*1.95,
-      opacity: .24 + random()*.68,
+      vx: 0, vy: 8, rest: 0,
+      size: .58 + Math.pow(random(), 2.2)*1.95,
+      opacity: .37 + random()*.59,
       phase: random()*TAU,
-      spark: index % 27 === 0
+      spark: index % 23 === 0
     };
   });
 }
@@ -847,6 +858,8 @@ function createGlobe(canvas, reducedMotion) {
     aimY *= Math.exp(-dt * 2.1);
     tiltX += (aimX-tiltX) * Math.min(1, dt*8);
     tiltY += (aimY-tiltY) * Math.min(1, dt*8);
+    const resistance = Math.exp(-dt * 1.75);
+    const rim = RADIUS-3;
     for (const flake of flakes) {
       const dx = flake.x-CX;
       const dy = flake.y-CY;
@@ -855,19 +868,18 @@ function createGlobe(canvas, reducedMotion) {
         if (flake.rest <= 0) {
           flake.x = CX + (Math.random()-.5)*RADIUS*1.7;
           flake.y = CY-Math.sqrt(RADIUS*RADIUS-(flake.x-CX)**2)+4;
+          flake.vx = 0;
           flake.vy = 8;
         }
         continue;
       }
-      const resistance = Math.exp(-dt * 1.75);
       flake.vx = flake.vx*resistance + (Math.sin(time*1.6+flake.phase)*9 - dy*energy*.72) * dt;
-      flake.vy = flake.vy*resistance + (18 + dx*energy*.58) * dt;
+      flake.vy = flake.vy*resistance + (21 + dx*energy*.58) * dt;
       flake.x += flake.vx*dt;
       flake.y += flake.vy*dt;
       const x = flake.x-CX;
       const y = flake.y-CY;
       const distance = Math.hypot(x,y);
-      const rim = RADIUS-3;
       if (distance > rim) {
         const nx = x/distance;
         const ny = y/distance;
@@ -878,7 +890,7 @@ function createGlobe(canvas, reducedMotion) {
           flake.vx -= normal*nx*1.25;
           flake.vy -= normal*ny*1.25;
         }
-        if (energy < .25 && ny > .55) flake.rest = 3 + Math.random()*9;
+        if (energy < .25 && ny > .55) flake.rest = 1 + Math.random()*3;
       }
     }
     draw();
@@ -961,23 +973,24 @@ function createChime(initialMuted) {
     }
   }
 
-  async function play(note) {
-    const playId = ++generation;
+  function stop() {
+    generation++;
+    if (active) active.gain.setTargetAtTime(.0001, audio.currentTime, .022);
+  }
+
+  async function play(notes) {
+    stop();
+    const playId = generation;
     if (muted || !await unlock() || muted || playId !== generation) return;
     const start = audio.currentTime + .014;
-    if (active) {
-      active.gain.setTargetAtTime(.0001, audio.currentTime, .022);
-    }
     const bus = audio.createGain();
     active = bus;
     bus.connect(output);
     bus.connect(reverb);
-    const notes = melodyFor(note);
-    const rhythm = [0, .245, .49, .735, 1.10, 1.345, 1.59, 1.955];
     for (const [index, midi] of notes.entries()) {
-      const time = start + rhythm[index];
+      const time = start + CHIME_OFFSETS[index] / 1000;
       const frequency = 440 * 2**((midi-69)/12);
-      for (const [ratio, amplitude, decay, shape] of [[1,.145,.95,'sine'],[2,.035,.51,'triangle'],[3.99,.016,.24,'sine'],[6.14,.007,.13,'sine']]) {
+      for (const [ratio, amplitude, decay, shape] of [[1,.145,CHIME_DECAY,'sine'],[2,.035,.51,'triangle'],[3.99,.016,.24,'sine'],[6.14,.007,.13,'sine']]) {
         const oscillator = audio.createOscillator();
         const envelope = audio.createGain();
         oscillator.type = shape;
@@ -992,7 +1005,7 @@ function createChime(initialMuted) {
         oscillator.onended = () => {
           oscillator.disconnect();
           envelope.disconnect();
-          if (index === 7 && ratio === 1) {
+          if (index === notes.length - 1 && ratio === 1) {
             bus.disconnect();
             if (active === bus) active = null;
           }
@@ -1003,15 +1016,12 @@ function createChime(initialMuted) {
 
   function setMuted(value) {
     muted = value;
+    if (muted) stop();
     if (!audio) return;
-    if (muted) {
-      generation++;
-      if (active) active.gain.setTargetAtTime(.0001, audio.currentTime, .022);
-    }
     output.gain.setTargetAtTime(muted ? 0 : .68, audio.currentTime, .021);
   }
 
-  return { unlock, play, setMuted };
+  return { unlock, play, stop, setMuted };
 }
 
 const STORAGE_KEY = 'chimeglobe.v1';
@@ -1181,12 +1191,25 @@ function initialize() {
   const senderInput = $('sender');
   const messageInput = $('message');
   const shareDialog = $('share-dialog');
+  const melodyPanel = $('melody');
+  const melodyStatus = $('melody-status-text');
+  const melodyDots = CHIME_OFFSETS.map(() => {
+    const dot = document.createElement('span');
+    dot.className = 'melody-dot';
+    return dot;
+  });
+  $('melody-strip').append(...melodyDots);
   let current = { ...DEFAULT_GIFT };
   let mode = 'maker';
   let muted = readDeviceState().muted === true;
   const chime = createChime(muted);
   let gesture = null;
   let shelfVersion = 0;
+  let previewNote;
+  let previewPitches;
+  let melodyTimer;
+  let activeDot;
+  let playing = false;
 
   function icon(name) {
     const namespace = 'http://www.w3.org/2000/svg';
@@ -1214,6 +1237,7 @@ function initialize() {
     button.setAttribute('aria-label', muted ? 'Sound off — unmute chimes' : 'Sound on — mute chimes');
     button.querySelector('use').setAttribute('href', muted ? '#i-muted' : '#i-sound');
     button.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
+    if (playing) melodyStatus.textContent = muted ? 'Now playing (muted)' : 'Now playing';
   }
 
   function updateCounters() {
@@ -1223,7 +1247,34 @@ function initialize() {
     $('counters').textContent = made + ' ' + (made === 1 ? 'globe' : 'globes') + ' made · ' + shakes + ' ' + (shakes === 1 ? 'shake' : 'shakes');
   }
 
-  function refresh() {
+  function clearMelodyStatus() {
+    window.clearTimeout(melodyTimer);
+    activeDot?.classList.remove('is-active');
+    activeDot = null;
+    playing = false;
+    melodyPanel.classList.remove('is-playing');
+    melodyStatus.textContent = '';
+  }
+
+  function updateMelodyPreview(announce) {
+    const note = (current.msg || DEFAULT_NOTE).normalize('NFC');
+    if (note === previewNote) return;
+    const pitches = melodyFor(note);
+    const changed = previewPitches?.some((pitch, index) => pitch !== pitches[index]);
+    previewNote = note;
+    previewPitches = pitches;
+    if (changed) {
+      chime.stop();
+      clearMelodyStatus();
+    }
+    melodyDots.forEach((dot, index) => dot.style.setProperty('--pitch', pitchHeight(pitches[index]) + '%'));
+    if (announce && changed) {
+      melodyStatus.textContent = 'New melody ready';
+      melodyTimer = window.setTimeout(clearMelodyStatus, 2000);
+    }
+  }
+
+  function refresh(announceMelody = false) {
     const sealed = mode === 'sealed';
     const viewingGift = mode !== 'maker';
     const scene = SCENES[current.scene];
@@ -1234,6 +1285,8 @@ function initialize() {
     $('globe-button').setAttribute('aria-label', sealed ? 'Unwrap your snowglobe' : 'Shake ' + scene + ' snowglobe');
     $('play').disabled = sealed;
     $('postcard').disabled = sealed;
+    melodyPanel.hidden = sealed;
+    updateMelodyPreview(announceMelody);
     if (viewingGift) {
       $('page-title').textContent = 'A winter wish for you.';
       $('page-description').textContent = sealed ? 'Your globe is sealed with a note and its own chime.' : 'Shake your globe anytime to hear its chime.';
@@ -1261,13 +1314,13 @@ function initialize() {
     }
   }
 
-  function syncForm() {
+  function syncForm(announceMelody = false) {
     setField(recipientInput, 32);
     setField(senderInput, 32);
     setField(messageInput, 80);
     $('character-count').textContent = characters(messageInput.value).length + ' / 80';
     const data = new FormData(form);
-    const themeChanged = current.theme !== data.get('theme');
+    const previous = current;
     current = {
       to: cleanText(recipientInput.value, 32),
       from: cleanText(senderInput.value, 32),
@@ -1275,8 +1328,9 @@ function initialize() {
       scene: data.get('scene'),
       theme: data.get('theme')
     };
-    if (themeChanged) drawSceneChoices(current.theme);
-    refresh();
+    if (previous.theme !== current.theme) drawSceneChoices(current.theme);
+    if (Object.keys(current).some(key => current[key] !== previous[key])) $('stage-status').textContent = '';
+    refresh(announceMelody);
   }
 
   function makeChoice(group, key, title, active) {
@@ -1327,6 +1381,9 @@ function initialize() {
         location.hash = '';
       }
     }
+    chime.stop();
+    clearMelodyStatus();
+    $('stage-status').textContent = '';
     mode = 'maker';
     recipientInput.value = gift.to;
     senderInput.value = gift.from || '';
@@ -1343,6 +1400,9 @@ function initialize() {
     }
     const gift = decodeGift(location.hash);
     if (gift) {
+      chime.stop();
+      clearMelodyStatus();
+      $('stage-status').textContent = '';
       current = gift;
       mode = 'sealed';
       refresh();
@@ -1355,7 +1415,28 @@ function initialize() {
   }
 
   function playCurrent() {
-    void chime.play(current.msg || DEFAULT_NOTE);
+    clearMelodyStatus();
+    const start = performance.now();
+    playing = true;
+    melodyPanel.classList.add('is-playing');
+    melodyStatus.textContent = muted ? 'Now playing (muted)' : 'Now playing';
+
+    function lightNote() {
+      const elapsed = performance.now() - start;
+      if (elapsed >= CHIME_LENGTH) {
+        clearMelodyStatus();
+        return;
+      }
+      const index = CHIME_OFFSETS.findLastIndex(offset => offset <= elapsed);
+      activeDot?.classList.remove('is-active');
+      activeDot = melodyDots[index];
+      activeDot.classList.add('is-active');
+      const next = CHIME_OFFSETS[index + 1] ?? CHIME_LENGTH;
+      melodyTimer = window.setTimeout(lightNote, Math.ceil(next - elapsed));
+    }
+
+    void chime.play(previewPitches);
+    lightNote();
   }
 
   function shake(dx = 38, dy = -18) {
@@ -1431,7 +1512,7 @@ function initialize() {
     $('shelf-list').replaceChildren(fresh);
   }
 
-  document.addEventListener('pointerdown', () => { void chime.unlock(); }, { once: true, capture: true, passive: true });
+  document.addEventListener('pointerdown', () => { if (!muted) void chime.unlock(); }, { once: true, capture: true, passive: true });
   $('mute').addEventListener('click', () => {
     muted = !muted;
     chime.setMuted(muted);
@@ -1440,13 +1521,7 @@ function initialize() {
     updateMute();
     say(muted ? 'Sound off.' : 'Sound on.');
   });
-  $('play').addEventListener('click', () => {
-    if (muted) {
-      say('Sound is off. Turn sound on to hear the chime.');
-      return;
-    }
-    playCurrent();
-  });
+  $('play').addEventListener('click', playCurrent);
 
   const globeButton = $('globe-button');
   globeButton.addEventListener('pointerdown', event => {
@@ -1524,35 +1599,36 @@ function initialize() {
   form.addEventListener('input', event => {
     if (!event.isComposing) {
       event.target.setCustomValidity('');
-      syncForm();
+      syncForm(event.target === messageInput);
     }
   });
   form.addEventListener('compositionend', event => {
     event.target.setCustomValidity('');
-    syncForm();
+    syncForm(event.target === messageInput);
   });
   for (const example of document.querySelectorAll('[data-note]')) {
     example.addEventListener('click', () => {
       messageInput.value = example.dataset.note;
       messageInput.setCustomValidity('');
-      syncForm();
+      syncForm(true);
       messageInput.focus();
     });
   }
 
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    syncForm();
-    const gift = normalizeGift(current);
-    if (!gift) {
-      const field = current.to ? messageInput : recipientInput;
-      field.setCustomValidity(current.to ? 'Write a holiday note.' : 'Enter a recipient’s name.');
-      field.reportValidity();
-      return;
-    }
+  function reportMissingGiftField() {
+    const field = current.to ? messageInput : recipientInput;
+    field.setCustomValidity(current.to ? 'Write a holiday note.' : 'Enter a recipient’s name.');
+    field.reportValidity();
+  }
+
+  function giftUrl(gift) {
     const url = new URL(location.href);
     url.search = '';
     url.hash = 'gift=' + encodeGift(gift);
+    return url;
+  }
+
+  function openShare(gift, url) {
     $('gift-url').value = url.href;
     $('share-recipient').textContent = gift.to;
     $('share-status').textContent = '';
@@ -1561,29 +1637,80 @@ function initialize() {
       || (typeof navigator.canShare === 'function' && !navigator.canShare({ url: url.href }));
     shareDialog.showModal();
     $('copy-link').focus();
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    syncForm();
+    const gift = normalizeGift(current);
+    if (!gift) {
+      reportMissingGiftField();
+      return;
+    }
+    openShare(gift, giftUrl(gift));
     void ShelfStore.add(gift).then(() => {
       updateCounters();
       return renderShelf();
     });
   });
 
-  $('copy-link').addEventListener('click', async () => {
-    const field = $('gift-url');
+  async function copyText(value) {
     try {
-      if (!navigator.clipboard) throw new Error('Clipboard API unavailable');
-      await navigator.clipboard.writeText(field.value);
-    } catch {
-      field.focus();
-      field.select();
-      field.setSelectionRange(0, field.value.length);
-      try {
-        if (!document.execCommand('copy')) throw new Error('Copy unavailable');
-      } catch {
-        $('share-status').textContent = 'Link selected. Copy it using your device’s copy command.';
-        return;
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(value);
+        return true;
       }
+    } catch {
+      // Some browsers deny the clipboard API but allow copying a selected field.
     }
-    $('share-status').textContent = 'Gift link copied.';
+    const focused = document.activeElement;
+    const field = document.createElement('input');
+    field.className = 'sr-only';
+    field.readOnly = true;
+    field.value = value;
+    (shareDialog.open ? shareDialog : document.body).append(field);
+    try {
+      field.focus({ preventScroll: true });
+      field.select();
+      field.setSelectionRange(0, value.length);
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      focused?.focus({ preventScroll: true });
+    }
+  }
+
+  function selectGiftLink() {
+    const field = $('gift-url');
+    field.focus();
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+    $('share-status').textContent = 'Link selected. Copy it using your device’s copy command.';
+  }
+
+  $('copy-gift').addEventListener('click', async () => {
+    const status = $('stage-status');
+    status.textContent = '';
+    if (mode === 'maker') syncForm();
+    const gift = normalizeGift(current);
+    if (!gift) {
+      reportMissingGiftField();
+      return;
+    }
+    const url = giftUrl(gift);
+    if (await copyText(url.href)) {
+      status.textContent = url.protocol === 'file:' ? 'Link copied. File links open on this device only.' : 'Link copied - send it to someone';
+    } else {
+      openShare(gift, url);
+      selectGiftLink();
+    }
+  });
+
+  $('copy-link').addEventListener('click', async () => {
+    if (await copyText($('gift-url').value)) $('share-status').textContent = 'Gift link copied.';
+    else selectGiftLink();
   });
   $('native-share').addEventListener('click', async () => {
     try {
@@ -1603,10 +1730,12 @@ function initialize() {
   $('build-log').addEventListener('click', () => $('log-dialog').showModal());
 
   $('postcard').addEventListener('click', () => {
+    const status = $('stage-status');
+    status.textContent = '';
     const canvas = makePostcard(current);
     canvas.toBlob(blob => {
       if (!blob) {
-        say('The postcard could not be saved. Try again.');
+        status.textContent = 'The postcard could not be saved. Try again.';
         return;
       }
       const link = document.createElement('a');
@@ -1615,7 +1744,7 @@ function initialize() {
       link.download = 'chimeglobe-postcard.png';
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-      say('Postcard saved.');
+      status.textContent = 'Postcard saved.';
     }, 'image/png');
   });
 
@@ -1644,11 +1773,12 @@ function initialize() {
   updateCounters();
   drawSceneChoices(current.theme);
   applyHash();
+  updateMelodyPreview(false);
   void renderShelf();
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { encodeGift, decodeGift, normalizeGift, melodyFor, hashText, characters, ShelfStore };
+  module.exports = { encodeGift, decodeGift, normalizeGift, melodyFor, pitchHeight, hashText, characters, ShelfStore };
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') initialize();

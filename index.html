@@ -34,6 +34,7 @@
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 4 4M15 8h.01"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 8a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1" transform="translate(1 1) scale(.92)"/></symbol>
     <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13m0-13c0-2.6-1.5-4-3.2-4-3 0-3 4 0 4zm0 0c0-2.6 1.5-4 3.2-4 3 0 3 4 0 4z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z" fill="currentColor" stroke="none"/></symbol>
@@ -64,11 +65,21 @@
           <canvas id="globe" width="440" height="438" aria-hidden="true"></canvas>
         </button>
         <p id="globe-hint" class="globe-hint"><svg aria-hidden="true"><use href="#i-shake"/></svg><span>Tap or drag to shake</span></p>
-        <div class="stage-actions">
+        <div class="chime-controls">
           <button type="button" id="play"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play chime</span></button>
-          <span class="action-divider" aria-hidden="true"></span>
-          <button type="button" id="postcard"><svg aria-hidden="true"><use href="#i-image"/></svg><span>Save postcard</span></button>
+          <div class="melody" id="melody">
+            <div class="melody-caption">
+              <span id="melody-preview-label">Melody preview</span>
+              <span class="melody-status" id="melody-status" role="status" aria-live="polite"><span class="music-notes" aria-hidden="true"><span>♪</span><span>♫</span></span><span id="melody-status-text"></span></span>
+            </div>
+            <div class="melody-strip" id="melody-strip" aria-hidden="true"></div>
+          </div>
         </div>
+        <div class="stage-actions">
+          <button type="button" id="copy-gift" class="primary"><svg aria-hidden="true"><use href="#i-link"/></svg>Copy gift link</button>
+          <button type="button" id="postcard" class="secondary"><svg aria-hidden="true"><use href="#i-image"/></svg>Save postcard</button>
+        </div>
+        <p class="stage-status" id="stage-status" role="status" aria-live="polite"></p>
       </section>
 
       <section class="maker" id="maker" aria-labelledby="maker-title">
@@ -140,6 +151,8 @@
   <dialog id="log-dialog" aria-labelledby="log-title">
     <button class="dialog-close" type="button" aria-label="Close build log" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="log-title">Build Log</h2>
+    <p class="log-date"><time datetime="2026-12-19">December 19, 2026</time> · v2</p>
+    <p>Peer feedback fix. Feedback called for clearer melody changes, visible playback when sound can’t be heard, a more readable snowglobe, and easier sharing. This update adds a melody preview, visual playback, brighter falling snow, and copy and save buttons beneath the globe.</p>
     <p class="log-date"><time datetime="2026-12-19">December 19, 2026</time> · v1</p>
     <p>The first Merry Shipmas build includes three hand-drawn scenes, a note-specific chime, sealed gift links, a shelf saved on this device, and PNG postcards.</p>
   </dialog>

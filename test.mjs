@@ -7,7 +7,8 @@ import {
   encodeGift,
   hashText,
   melodyFor,
-  normalizeGift
+  normalizeGift,
+  pitchHeight
 } from './app.js';
 
 const gift = {
@@ -72,6 +73,20 @@ test('songs stay on the selected major pentatonic scale and end on its root', ()
     assert.ok(pitches.every(pitch => Number.isInteger(pitch) && [0, 2, 4, 7, 9].includes((pitch - root) % 12)));
     assert.ok([root, root + 12].includes(pitches.at(-1)));
   }
+});
+
+test('melody dots use the same ascending pitch heights across different tunes', () => {
+  assert.equal(pitchHeight(65), 0);
+  assert.equal(pitchHeight(78), 50);
+  assert.equal(pitchHeight(91), 100);
+
+  const pitches = [...new Set([
+    ...melodyFor('Snow much love!'),
+    ...melodyFor('メリークリスマス！🎄')
+  ])].sort((a, b) => a - b);
+  const heights = pitches.map(pitchHeight);
+  assert.ok(heights.every((height, index) => height >= 0 && height <= 100
+    && (index === 0 || height > heights[index - 1])));
 });
 
 test('ShelfStore works without localStorage and prevents duplicate gifts and duplicate bell rings', async () => {

@@ -15,10 +15,10 @@ Open `http://localhost:8000`. For a gift link that another device can open, use 
 ## What you can do
 
 - Tap, drag, or flick the globe to move the snow and hear a chime. Keyboard users can activate the globe or use **Play chime**. Supported touch devices can opt into motion sensing.
-- Write a note of up to 80 characters in your language, including Japanese and emoji. Choose Snowy Cabin, Night Train, or Cat at the Window, and give the scene one of three glass tints.
-- Seal the globe and copy or share the gift link. Opening it reveals a frosted, ribbon-wrapped globe. Shake it to uncover the note and play the chime.
+- Write a note of up to 80 characters in your language, including Japanese and emoji. The eight-dot melody preview updates as the tune changes. During playback, the dots light in sequence even with sound off. Choose Snowy Cabin, Night Train, or Cat at the Window, and give the scene one of three glass tints.
+- Use **Copy gift link** below the globe after entering a recipient and note, or use **Seal & share** to also add the globe to your local shelf. Opening the link reveals a frosted, ribbon-wrapped globe. Shake it to uncover the note and play the chime.
 - Pick from six sample globes on the Global Shelf, alongside globes made on the current device. Rings and counters also belong to this browser.
-- Save a 1080 × 1350 PNG postcard with the scene, recipient, and note. The footer's Build Log records v1.
+- Select **Save postcard** below the globe for a 1080 × 1350 PNG with the scene, recipient, and note. The footer’s **Build Log** records both versions.
 
 ## 30-second judge walkthrough
 
@@ -42,6 +42,10 @@ node --check app.js
 ```
 
 ## Version log
+
+**v2 · 2026-12-19**
+
+Peer feedback fix. Feedback called for clearer melody changes, visual playback when sound can’t be heard, a more readable snowglobe, and easier sharing. This release adds an eight-dot preview and playback display, brighter falling snow, and copy and save buttons beneath the globe.
 
 **v1 · 2026-12-19**  
 First Merry Shipmas build. Includes three hand-drawn scenes, adaptive snow, procedural chimes, sealed gift links, a device-local shelf and bell reactions, and PNG postcards.

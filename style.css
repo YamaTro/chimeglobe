@@ -86,11 +86,30 @@ nav a:hover { color: var(--cream); }
 .globe-button canvas { display: block; width: 100%; height: auto; aspect-ratio: 440 / 438; }
 .globe-hint { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: -3px; color: #c5d2de; font-size: 13px; }
 .globe-hint svg { color: var(--gold); width: 17px; height: 17px; }
-.stage-actions { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 8px; }
-.stage-actions button { display: inline-flex; align-items: center; gap: 7px; min-height: 41px; padding: 0 10px; border: 0; border-radius: 8px; color: #d9e4ed; background: transparent; font-size: 12px; white-space: nowrap; }
-.stage-actions button:hover:not(:disabled) { background: #1a2d40; }
-.stage-actions svg { width: 16px; height: 16px; color: var(--gold); }
-.action-divider { height: 17px; width: 1px; background: #394858; }
+.chime-controls, .stage-actions { width: min(100%, 350px); }
+.chime-controls { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; margin: 7px 0 10px; }
+.chime-controls:has(.melody[hidden]) { grid-template-columns: auto; justify-content: center; }
+#play { display: inline-flex; justify-content: center; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; border: 1px solid #42586c; border-radius: 8px; background: #152639; color: var(--cream); font-size: 13px; }
+#play:hover:not(:disabled) { background: #223a50; }
+#play svg { width: 16px; height: 16px; color: var(--gold); }
+.melody { padding-inline: 8px; border-inline-start: 1px solid #364a5e; }
+.melody-caption { display: flex; justify-content: center; align-items: center; min-height: 23px; color: #c5d2de; font-size: 12px; }
+.melody-caption:has(#melody-status-text:not(:empty)) #melody-preview-label { display: none; }
+.melody-status { display: inline-flex; align-items: center; gap: 5px; color: #f5d7ac; }
+.melody.is-playing .melody-status { padding: 1px 7px; border: 1px solid #796348; border-radius: 20px; background: #30281f; }
+.music-notes { display: none; }
+.melody.is-playing .music-notes { display: inline-flex; gap: 2px; font-size: 13px; line-height: 1; }
+.melody-strip { display: grid; grid-template-columns: repeat(8, 1fr); height: 29px; max-width: 165px; margin-inline: auto; }
+.melody-dot { position: relative; margin-block: 5px; }
+.melody-dot::before {
+  content: ""; position: absolute; left: 50%; bottom: var(--pitch); transform: translate(-50%, 50%);
+  width: 6px; height: 6px; border-radius: 50%; background: #90abc3;
+}
+.melody-dot.is-active::before { width: 9px; height: 9px; background: #ffe2af; box-shadow: 0 0 9px #ffc97ea8; }
+.stage-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stage-actions button { padding-inline: 7px; }
+.stage-actions svg { width: 16px; height: 16px; }
+.stage-status { min-height: 18px; margin-top: 4px; color: #f5d7ac; text-align: center; font-size: 12px; }
 
 .maker { background: #13202d; padding: 21px 17px; box-shadow: inset 0 1px #ffffff09; }
 .maker h2, .shelf h2, dialog h2 { font-size: 32px; letter-spacing: -.035em; }
@@ -186,7 +205,10 @@ dialog input { margin-top: 4px; }
 }
 @media (max-width: 430px) {
   .sound-button span { display: none; }
+  .intro { padding-block: 20px 16px; }
+  .stage { padding: 25px 10px 8px; }
   .stage-heading { top: 11px; left: 12px; }
+  .globe-button { width: calc(100% + 10px); }
 }
 @media (min-width: 560px) {
   .shelf-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -204,4 +226,10 @@ dialog input { margin-top: 4px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   button, a, .choice { transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+  .melody.is-playing .music-notes span { animation: float-note 730ms ease-in-out infinite alternate; }
+  .melody.is-playing .music-notes span + span { animation-delay: -365ms; }
+  @keyframes float-note {
+    from { transform: translateY(2px) rotate(-10deg); }
+    to { transform: translateY(-2px) rotate(9deg); }
+  }
 }
