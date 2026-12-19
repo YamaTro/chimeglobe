@@ -94,10 +94,6 @@ function melodyFor(value) {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { encodeGift, decodeGift, normalizeGift, melodyFor, hashText, characters };
-}
-
 const WIDTH = 440;
 const HEIGHT = 438;
 const CX = 220;
@@ -821,12 +817,13 @@ function createGlobe(canvas, reducedMotion) {
     draw();
   }
 
-  function resize() {
+  function resize(force = false) {
     const width = canvas.getBoundingClientRect().width || WIDTH;
     const dpr = window.devicePixelRatio || 1;
     const size = Math.max(1, Math.round(width * Math.min(2, dpr)));
+    if (!force && layers && canvas.width === size) return;
     canvas.width = size;
-    canvas.height = Math.round(size * HEIGHT/WIDTH);
+    canvas.height = Math.max(1, Math.round(size * HEIGHT/WIDTH));
     ctx.setTransform(size/WIDTH, 0, 0, canvas.height/HEIGHT, 0, 0);
     resolution = size > WIDTH ? 2 : 1;
     const count = calm ? 38 : Math.min(350, Math.round(width * .37 * Math.min(1.9, dpr)));
@@ -909,14 +906,17 @@ function createGlobe(canvas, reducedMotion) {
   }
 
   document.addEventListener('visibilitychange', syncAnimation);
-  reducedMotion.addEventListener('change', event => {
-    calm = event.matches;
-    tiltX = tiltY = aimX = aimY = energy = 0;
-    resize();
-    syncAnimation();
-  });
-  new ResizeObserver(resize).observe(canvas);
-  resize();
+  if (typeof reducedMotion.addEventListener === 'function') {
+    reducedMotion.addEventListener('change', event => {
+      calm = event.matches;
+      tiltX = tiltY = aimX = aimY = energy = 0;
+      resize(true);
+      syncAnimation();
+    });
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => resize()).observe(canvas);
+  else window.addEventListener('resize', () => resize());
+  resize(true);
   syncAnimation();
   return { setGift, move };
 }
@@ -1041,8 +1041,18 @@ function writeDeviceState(state) {
   }
 }
 
+function plainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
 function savedGifts(state) {
-  return Array.isArray(state.gifts) ? state.gifts.filter(row => row && typeof row.id === 'string' && normalizeGift(row)) : [];
+  if (!Array.isArray(state.gifts)) return [];
+  const seen = new Set();
+  return state.gifts.filter(row => {
+    if (!row || typeof row.id !== 'string' || seen.has(row.id) || !normalizeGift(row)) return false;
+    seen.add(row.id);
+    return true;
+  });
 }
 
 function count(value) {
@@ -1052,7 +1062,12 @@ function count(value) {
 const ShelfStore = {
   async getAll() {
     const state = readDeviceState();
-    return [...savedGifts(state), ...SEEDS].map(gift => ({ ...gift, bells: count(state.bells?.[gift.id]) }));
+    const bells = plainObject(state.bells);
+    const belled = plainObject(state.belled);
+    return [...savedGifts(state), ...SEEDS].map(gift => {
+      const total = count(bells[gift.id]);
+      return { ...gift, bells: total, belled: belled[gift.id] === true || total > 0 };
+    });
   },
   async add(value) {
     const gift = normalizeGift(value);
@@ -1060,7 +1075,7 @@ const ShelfStore = {
     const state = readDeviceState();
     const gifts = savedGifts(state);
     const signature = encodeGift(gift);
-    const existing = gifts.find(row => encodeGift(row) === signature);
+    const existing = [...gifts, ...SEEDS].find(row => encodeGift(row) === signature);
     if (existing) return existing;
     const id = 'made-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     const row = { ...gift, id };
@@ -1070,8 +1085,13 @@ const ShelfStore = {
   async bell(id) {
     const state = readDeviceState();
     if (![...savedGifts(state), ...SEEDS].some(gift => gift.id === id)) return 0;
-    const bells = { ...state.bells, [id]: count(state.bells?.[id]) + 1 };
-    writeDeviceState({ ...state, bells });
+    const currentBells = plainObject(state.bells);
+    const currentBelled = plainObject(state.belled);
+    const existing = count(currentBells[id]);
+    if (currentBelled[id] === true || existing > 0) return existing;
+    const bells = { ...currentBells, [id]: existing + 1 };
+    const belled = { ...currentBelled, [id]: true };
+    writeDeviceState({ ...state, bells, belled });
     return bells[id];
   }
 };
@@ -1178,14 +1198,22 @@ function initialize() {
     return svg;
   }
 
+  let saySeq = 0;
+
   function say(message) {
-    $('status').textContent = message;
+    const seq = ++saySeq;
+    const status = $('status');
+    status.textContent = '';
+    requestAnimationFrame(() => {
+      if (seq === saySeq) status.textContent = message;
+    });
   }
 
   function updateMute() {
-    $('mute').setAttribute('aria-pressed', String(muted));
-    $('mute').querySelector('use').setAttribute('href', muted ? '#i-muted' : '#i-sound');
-    $('mute').querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
+    const button = $('mute');
+    button.setAttribute('aria-label', muted ? 'Sound off — unmute chimes' : 'Sound on — mute chimes');
+    button.querySelector('use').setAttribute('href', muted ? '#i-muted' : '#i-sound');
+    button.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
   }
 
   function updateCounters() {
@@ -1292,7 +1320,13 @@ function initialize() {
   }
 
   function beginMaking(gift = DEFAULT_GIFT) {
-    if (location.hash.startsWith('#gift=')) history.replaceState(null, '', location.pathname + location.search);
+    if (location.hash.startsWith('#gift=')) {
+      try {
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch {
+        location.hash = '';
+      }
+    }
     mode = 'maker';
     recipientInput.value = gift.to;
     senderInput.value = gift.from || '';
@@ -1314,7 +1348,9 @@ function initialize() {
       refresh();
     } else {
       beginMaking();
-      $('page-description').textContent = 'This gift link could not be opened. You can make a new globe below.';
+      const notice = 'This gift link could not be opened. You can make a new globe below.';
+      $('page-description').textContent = notice;
+      say(notice);
     }
   }
 
@@ -1371,15 +1407,22 @@ function initialize() {
       bell.type = 'button';
       bell.className = 'bell';
       const bellCount = document.createElement('span');
-      function updateBell(total) {
+      let isBelled = Boolean(gift.belled);
+      function updateBell(total, rung) {
+        isBelled = rung;
         bellCount.textContent = total;
-        bell.setAttribute('aria-label', 'Ring the bell for ' + gift.to + ' (' + total + ' ' + (total === 1 ? 'ring' : 'rings') + ')');
+        bell.setAttribute('aria-pressed', String(rung));
+        bell.setAttribute('aria-label', (rung ? 'Bell rung for ' : 'Ring the bell for ') + gift.to + ' (' + total + ' ' + (total === 1 ? 'ring' : 'rings') + ')');
       }
-      updateBell(gift.bells);
+      updateBell(gift.bells, isBelled);
       bell.append(icon('bell'), bellCount);
       bell.addEventListener('click', async () => {
+        if (isBelled) {
+          say('You already rang the bell for ' + gift.to + '.');
+          return;
+        }
         const total = await ShelfStore.bell(gift.id);
-        updateBell(total);
+        updateBell(total, true);
         say('Bell rung for ' + gift.to + '.');
       });
       item.append(open, bell);
@@ -1395,14 +1438,25 @@ function initialize() {
     if (!muted) void chime.unlock();
     writeDeviceState({ ...readDeviceState(), muted });
     updateMute();
+    say(muted ? 'Sound off.' : 'Sound on.');
   });
-  $('play').addEventListener('click', playCurrent);
+  $('play').addEventListener('click', () => {
+    if (muted) {
+      say('Sound is off. Turn sound on to hear the chime.');
+      return;
+    }
+    playCurrent();
+  });
 
   const globeButton = $('globe-button');
   globeButton.addEventListener('pointerdown', event => {
     if (gesture || event.button !== 0) return;
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, travel: 0, shaken: false };
-    globeButton.setPointerCapture(event.pointerId);
+    try {
+      globeButton.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore synthetic events where pointer capture is unavailable.
+    }
   });
   globeButton.addEventListener('pointermove', event => {
     if (gesture?.id !== event.pointerId) return;
@@ -1497,6 +1551,7 @@ function initialize() {
       return;
     }
     const url = new URL(location.href);
+    url.search = '';
     url.hash = 'gift=' + encodeGift(gift);
     $('gift-url').value = url.href;
     $('share-recipient').textContent = gift.to;
@@ -1520,6 +1575,7 @@ function initialize() {
     } catch {
       field.focus();
       field.select();
+      field.setSelectionRange(0, field.value.length);
       try {
         if (!document.execCommand('copy')) throw new Error('Copy unavailable');
       } catch {
@@ -1533,9 +1589,14 @@ function initialize() {
     try {
       await navigator.share({ title: 'A ChimeGlobe for you', url: $('gift-url').value });
     } catch (error) {
-      if (error.name !== 'AbortError') $('share-status').textContent = 'Sharing is unavailable. You can copy the link.';
+      if (error?.name !== 'AbortError') $('share-status').textContent = 'Sharing is unavailable. You can copy the link.';
     }
   });
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
   for (const button of document.querySelectorAll('[data-close]')) {
     button.addEventListener('click', () => button.closest('dialog').close());
   }
@@ -1584,6 +1645,10 @@ function initialize() {
   drawSceneChoices(current.theme);
   applyHash();
   void renderShelf();
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { encodeGift, decodeGift, normalizeGift, melodyFor, hashText, characters, ShelfStore };
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') initialize();

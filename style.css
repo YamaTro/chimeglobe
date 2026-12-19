@@ -20,7 +20,7 @@ body::before {
 button, input { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, a:focus-visible, input:focus-visible, label:has(input:focus-visible) .choice {
+button:focus-visible, a:focus-visible, input:focus-visible, input:focus-visible + .choice, label:has(input:focus-visible) .choice {
   outline: 2px solid #f2c88e; outline-offset: 3px;
 }
 a { color: inherit; }
@@ -30,6 +30,8 @@ h1, h2 { margin: 0; font-family: var(--serif); font-weight: 400; line-height: 1.
 svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
 .symbol-bank { position: absolute; width: 0; height: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: -9999px; top: 8px; z-index: 100; padding: 9px 14px; border-radius: 8px; background: #f3ce98; color: #241b12; font-weight: 700; text-decoration: none; }
+.skip-link:focus-visible { left: 12px; }
 .wrap, .header-inner { width: min(1120px, calc(100% - 32px)); margin-inline: auto; }
 
 .site-header { border-bottom: 1px solid #243340; background: #0d1722; }
@@ -112,12 +114,14 @@ input::placeholder { color: #94a6b8; opacity: 1; }
 fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 legend { display: block; padding: 0; margin-bottom: 5px; }
 .scene-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.scene-picker label, .theme-picker label { display: block; position: relative; min-width: 0; cursor: pointer; }
+.scene-picker label { display: flex; position: relative; min-width: 0; cursor: pointer; }
+.theme-picker label { display: block; position: relative; min-width: 0; cursor: pointer; }
 .choice { display: block; border: 1px solid #394958; border-radius: 7px; overflow: hidden; background: #101c28; font-size: 11px; font-weight: 500; color: #c9d5df; }
 input:checked + .choice { border-color: #d3a771; background: #292a2e; color: #fae0ba; }
 .choice:hover { border-color: #b99b7a; }
-.scene-choice canvas { display: block; width: 100%; height: 41px; background: #142535; }
-.scene-choice span { display: grid; place-items: center; padding: 4px 2px; text-align: center; min-height: 27px; }
+.scene-choice { display: flex; flex-direction: column; width: 100%; }
+.scene-choice canvas { display: block; width: 100%; height: 41px; background: #142535; flex: none; }
+.scene-choice span { flex: 1; display: grid; place-items: center; padding: 4px 2px; text-align: center; min-height: 27px; }
 .theme-field { margin-top: 12px; }
 .theme-picker { display: flex; flex-wrap: wrap; gap: 5px; }
 .theme-choice { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 35px; padding: 0 7px; }
@@ -153,6 +157,9 @@ form > .primary { width: 100%; margin-top: 15px; }
 .shelf-message { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; }
 .bell { justify-self: center; align-self: end; display: flex; align-items: center; gap: 5px; color: #edd0a7; border: 0; border-radius: 6px; background: transparent; min-height: 41px; padding: 1px 10px; font-size: 11px; }
 .bell:hover { background: #2e2c2d; }
+.bell[aria-pressed="true"] { color: var(--gold); cursor: default; }
+.bell[aria-pressed="true"]:hover { background: transparent; }
+.bell[aria-pressed="true"] svg { fill: currentColor; }
 .bell svg { width: 15px; height: 15px; }
 
 .site-footer { padding-block: 18px 23px; margin-top: 23px; border-top: 1px solid #2e3c4a; color: #a5b3c2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 11px; }
@@ -174,6 +181,9 @@ dialog input { margin-top: 4px; }
 .log-date { color: var(--gold); }
 .no-script { text-align: center; padding: 12px; }
 
+@media (max-width: 380px) {
+  .name-fields { grid-template-columns: 1fr; }
+}
 @media (max-width: 430px) {
   .sound-button span { display: none; }
   .stage-heading { top: 11px; left: 12px; }

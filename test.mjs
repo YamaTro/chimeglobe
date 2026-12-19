@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  ShelfStore,
   characters,
   decodeGift,
   encodeGift,
@@ -71,4 +72,37 @@ test('songs stay on the selected major pentatonic scale and end on its root', ()
     assert.ok(pitches.every(pitch => Number.isInteger(pitch) && [0, 2, 4, 7, 9].includes((pitch - root) % 12)));
     assert.ok([root, root + 12].includes(pitches.at(-1)));
   }
+});
+
+test('ShelfStore works without localStorage and prevents duplicate gifts and duplicate bell rings', async () => {
+  const initial = await ShelfStore.getAll();
+  assert.equal(initial.length, 6);
+  assert.ok(initial.every(item => item.bells === 0 && item.belled === false));
+
+  // Adding a seed globe returns the existing seed instead of duplicating it.
+  const seedDup = await ShelfStore.add({
+    to: 'June',
+    msg: 'A little warmth for a snowy night.',
+    scene: 'cabin',
+    theme: 'midnight'
+  });
+  assert.equal(seedDup.id, 'seed-june');
+  assert.equal((await ShelfStore.getAll()).length, 6);
+
+  // Adding a new gift persists in memory fallback and deduplicates exact repeats.
+  const created = await ShelfStore.add(gift);
+  assert.ok(created && created.id.startsWith('made-'));
+  const repeated = await ShelfStore.add({ ...gift });
+  assert.equal(repeated.id, created.id);
+  assert.equal((await ShelfStore.getAll()).length, 7);
+
+  // Bell rings once per globe per device and ignores unknown ids.
+  assert.equal(await ShelfStore.bell('missing-id'), 0);
+  assert.equal(await ShelfStore.bell(created.id), 1);
+  assert.equal(await ShelfStore.bell(created.id), 1);
+  assert.equal(await ShelfStore.bell('seed-june'), 1);
+  assert.equal(await ShelfStore.bell('seed-june'), 1);
+  const after = await ShelfStore.getAll();
+  assert.equal(after.find(item => item.id === created.id)?.belled, true);
+  assert.equal(after.find(item => item.id === 'seed-june')?.bells, 1);
 });
