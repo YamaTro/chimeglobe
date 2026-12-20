@@ -1286,8 +1286,8 @@ function createGlobe(canvas, reducedMotion) {
     for (const flake of flakes) {
       flake.rest = 0;
       const scatter = Math.random()-.5;
-      flake.vx += dx*.64 + scatter*40*strength;
-      flake.vy += dy*.4 - (16+scatter*26)*strength;
+      flake.vx = Math.max(-320, Math.min(320, flake.vx + dx*.64 + scatter*40*strength));
+      flake.vy = Math.max(-320, Math.min(320, flake.vy + dy*.4 - (16+scatter*26)*strength));
     }
   }
 
@@ -1301,7 +1301,7 @@ function createGlobe(canvas, reducedMotion) {
     });
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => resize()).observe(canvas);
-  else window.addEventListener('resize', () => resize());
+  window.addEventListener('resize', () => resize());
   resize(true);
   syncAnimation();
   return { setGift, move };
@@ -1312,6 +1312,8 @@ function createChime(initialMuted) {
   let output;
   let reverb;
   let active;
+  let activeOscillators = [];
+  let stopTimer;
   let muted = initialMuted;
   let generation = 0;
 
@@ -1349,7 +1351,16 @@ function createChime(initialMuted) {
 
   function stop() {
     generation++;
-    if (active) active.gain.setTargetAtTime(.0001, audio.currentTime, .022);
+    window.clearTimeout(stopTimer);
+    stopTimer = 0;
+    if (active && audio) active.gain.setTargetAtTime(.0001, audio.currentTime, .022);
+    if (activeOscillators.length && audio) {
+      const stopAt = audio.currentTime + .09;
+      for (const osc of activeOscillators) {
+        try { osc.stop(stopAt); } catch {}
+      }
+      activeOscillators = [];
+    }
   }
 
   async function play(notes) {
@@ -1358,7 +1369,9 @@ function createChime(initialMuted) {
     if (muted || !await unlock() || muted || playId !== generation) return;
     const start = audio.currentTime + .014;
     const bus = audio.createGain();
+    const oscillators = [];
     active = bus;
+    activeOscillators = oscillators;
     bus.connect(output);
     bus.connect(reverb);
     for (const [index, midi] of notes.entries()) {
@@ -1375,17 +1388,27 @@ function createChime(initialMuted) {
         oscillator.connect(envelope);
         envelope.connect(bus);
         oscillator.start(time);
-        oscillator.stop(time + decay + .015);
+        oscillators.push(oscillator);
         oscillator.onended = () => {
           oscillator.disconnect();
           envelope.disconnect();
           if (index === notes.length - 1 && ratio === 1) {
             bus.disconnect();
             if (active === bus) active = null;
+            if (activeOscillators === oscillators) activeOscillators = [];
           }
         };
       }
     }
+    stopTimer = window.setTimeout(() => {
+      if (activeOscillators !== oscillators) return;
+      const endAt = audio ? audio.currentTime + .01 : 0;
+      for (const osc of oscillators) {
+        try { osc.stop(endAt); } catch {}
+      }
+      activeOscillators = [];
+      stopTimer = 0;
+    }, CHIME_LENGTH + 40);
   }
 
   function setMuted(value) {
@@ -1431,7 +1454,7 @@ function plainObject(value) {
 
 function savedGifts(state) {
   if (!Array.isArray(state.gifts)) return [];
-  const seen = new Set();
+  const seen = new Set(SEEDS.map(row => row.id));
   return state.gifts.filter(row => {
     if (!row || typeof row.id !== 'string' || seen.has(row.id) || !normalizeGift(row)) return false;
     seen.add(row.id);
@@ -1449,8 +1472,9 @@ const ShelfStore = {
     const bells = plainObject(state.bells);
     const belled = plainObject(state.belled);
     return [...savedGifts(state), ...SEEDS].map(gift => {
-      const total = count(bells[gift.id]);
-      return { ...gift, bells: total, belled: belled[gift.id] === true || total > 0 };
+      const total = Object.hasOwn(bells, gift.id) ? count(bells[gift.id]) : 0;
+      const rung = (Object.hasOwn(belled, gift.id) && belled[gift.id] === true) || total > 0;
+      return { ...gift, bells: total, belled: rung };
     });
   },
   async add(value) {
@@ -1467,12 +1491,13 @@ const ShelfStore = {
     return row;
   },
   async bell(id) {
+    if (typeof id !== 'string') return 0;
     const state = readDeviceState();
     if (![...savedGifts(state), ...SEEDS].some(gift => gift.id === id)) return 0;
     const currentBells = plainObject(state.bells);
     const currentBelled = plainObject(state.belled);
-    const existing = count(currentBells[id]);
-    if (currentBelled[id] === true || existing > 0) return existing;
+    const existing = Object.hasOwn(currentBells, id) ? count(currentBells[id]) : 0;
+    if ((Object.hasOwn(currentBelled, id) && currentBelled[id] === true) || existing > 0) return existing;
     const bells = { ...currentBells, [id]: existing + 1 };
     const belled = { ...currentBelled, [id]: true };
     writeDeviceState({ ...state, bells, belled });
@@ -1637,14 +1662,20 @@ function initialize() {
     const changed = previewPitches?.some((pitch, index) => pitch !== pitches[index]);
     previewNote = note;
     previewPitches = pitches;
+    melodyDots.forEach((dot, index) => dot.style.setProperty('--pitch', pitchHeight(pitches[index]) + '%'));
     if (changed) {
       chime.stop();
-      clearMelodyStatus();
-    }
-    melodyDots.forEach((dot, index) => dot.style.setProperty('--pitch', pitchHeight(pitches[index]) + '%'));
-    if (announce && changed) {
-      melodyStatus.textContent = 'New melody ready';
-      melodyTimer = window.setTimeout(clearMelodyStatus, 2000);
+      if (announce) {
+        window.clearTimeout(melodyTimer);
+        activeDot?.classList.remove('is-active');
+        activeDot = null;
+        playing = false;
+        melodyPanel.classList.remove('is-playing');
+        if (melodyStatus.textContent !== 'New melody ready') melodyStatus.textContent = 'New melody ready';
+        melodyTimer = window.setTimeout(clearMelodyStatus, 2000);
+      } else {
+        clearMelodyStatus();
+      }
     }
   }
 
@@ -1863,6 +1894,7 @@ function initialize() {
       bell.className = 'bell';
       const bellCount = document.createElement('span');
       let isBelled = Boolean(gift.belled);
+      let bellPending = false;
       function updateBell(total, rung) {
         isBelled = rung;
         bellCount.textContent = total;
@@ -1872,13 +1904,21 @@ function initialize() {
       updateBell(gift.bells, isBelled);
       bell.append(icon('bell'), bellCount);
       bell.addEventListener('click', async () => {
+        if (bellPending) return;
         if (isBelled) {
           say('You already rang the bell for ' + gift.to + '.');
           return;
         }
-        const total = await ShelfStore.bell(gift.id);
-        updateBell(total, true);
-        say('Bell rung for ' + gift.to + '.');
+        bellPending = true;
+        try {
+          const total = await ShelfStore.bell(gift.id);
+          if (total > 0) {
+            updateBell(total, true);
+            say('Bell rung for ' + gift.to + '.');
+          }
+        } finally {
+          bellPending = false;
+        }
       });
       item.append(open, bell);
       fresh.append(item);
@@ -2097,6 +2137,7 @@ function initialize() {
   });
 
   $('copy-link').addEventListener('click', async () => {
+    $('share-status').textContent = '';
     if (await copyText($('gift-url').value)) $('share-status').textContent = 'Gift link copied.';
     else selectGiftLink();
   });
@@ -2136,6 +2177,12 @@ function initialize() {
     }, 'image/png');
   });
 
+  document.querySelector('.skip-link')?.addEventListener('click', event => {
+    event.preventDefault();
+    const main = $('main');
+    main.focus({ preventScroll: true });
+    main.scrollIntoView({ block: 'start' });
+  });
   document.querySelector('.brand').addEventListener('click', event => {
     event.preventDefault();
     beginMaking();
@@ -2144,7 +2191,9 @@ function initialize() {
   document.querySelector('nav a').addEventListener('click', event => {
     if (!location.hash.startsWith('#gift=')) return;
     event.preventDefault();
-    $('shelf').scrollIntoView({ block: 'start' });
+    const shelf = $('shelf');
+    shelf.focus({ preventScroll: true });
+    shelf.scrollIntoView({ block: 'start' });
   });
   window.addEventListener('hashchange', applyHash);
   window.addEventListener('storage', event => {

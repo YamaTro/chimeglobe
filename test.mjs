@@ -170,3 +170,62 @@ test('pickSurprise returns valid random note, scene, and theme without repeating
   assert.equal(seenScenes.size, 4);
   assert.equal(seenThemes.size, 2);
 });
+
+test('ShelfStore resists seed-id collisions, prototype keys, and QuotaExceededError fallback', async () => {
+  const prevWindow = globalThis.window;
+  try {
+    let stored = '';
+    let quotaFull = false;
+    globalThis.window = {
+      localStorage: {
+        getItem() { return stored; },
+        setItem(_key, value) {
+          if (quotaFull) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+          stored = value;
+        }
+      }
+    };
+
+    // First write clears any prior Node-run memoryState via successful setItem.
+    await ShelfStore.bell('seed-mika');
+    stored = JSON.stringify({
+      gifts: [
+        { id: 'seed-june', to: 'Impostor', msg: 'Should be ignored', scene: 'cabin', theme: 'midnight' },
+        { id: 'made-custom', to: 'Sora', msg: 'Winter sky ✨', scene: 'pine', theme: 'evergreen' },
+        { id: 'made-custom', to: 'Dup', msg: 'Duplicate id ignored', scene: 'alley', theme: 'midnight' }
+      ],
+      bells: { 'made-custom': 2, 'seed-june': -5 },
+      belled: {}
+    });
+    const items = await ShelfStore.getAll();
+    assert.equal(items.filter(item => item.id === 'seed-june').length, 1);
+    assert.equal(items.find(item => item.id === 'seed-june')?.to, 'June');
+    assert.equal(items.find(item => item.id === 'seed-june')?.bells, 0);
+    assert.equal(items.filter(item => item.id === 'made-custom').length, 1);
+    assert.equal(items.find(item => item.id === 'made-custom')?.bells, 2);
+    assert.equal(items.find(item => item.id === 'made-custom')?.belled, true);
+
+    // Prototype keys and non-string ids cannot ring bells.
+    assert.equal(await ShelfStore.bell('toString'), 0);
+    assert.equal(await ShelfStore.bell('constructor'), 0);
+    assert.equal(await ShelfStore.bell(null), 0);
+
+    // When localStorage hits QuotaExceededError, updates stay live in memory for the session.
+    quotaFull = true;
+    const added = await ShelfStore.add({
+      to: 'Haru',
+      msg: 'Snowflake melody ❄️',
+      scene: 'alley',
+      theme: 'cranberry'
+    });
+    assert.ok(added && added.id.startsWith('made-'));
+    assert.equal(await ShelfStore.bell(added.id), 1);
+    assert.equal(await ShelfStore.bell(added.id), 1);
+    const afterQuota = await ShelfStore.getAll();
+    assert.equal(afterQuota.find(item => item.id === added.id)?.bells, 1);
+    assert.equal(afterQuota.find(item => item.id === added.id)?.belled, true);
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+});
